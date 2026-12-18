@@ -47,6 +47,14 @@
     "PSV",
     "Feyenoord"
   ],
+  "competities": [
+    "VriendenLoterij Eredivisie",
+    "KNVB Beker",
+    "Champions League",
+    "Europa League",
+    "Conference League",
+    "Nederlands elftal"
+  ],
   "trefwoorden": [],
   "niet_tonen": [
     "Teleshopping",
@@ -54,21 +62,10 @@
   ],
   "smaak": "Ik kijk graag documentaires (natuur, geschiedenis, wetenschap, reizen, onderzoeksjournalistiek) en amusement zoals quizzen, spelshows en cabaret. Bij sport volg ik voetbal, Formule 1 en andere motorsport, wielrennen en schaatsen; live wedstrijden en races gaan voor op samenvattingen en praatprogramma's. Geen kinderprogramma's, geen teleshopping en liever geen herhalingen.",
   "genres": [
-    "Documentaire",
-    "Natuur",
-    "Reizen",
-    "Wetenschap",
-    "Biografie",
     "Spelshow",
-    "Entertainment",
+    "Reality-competitie",
     "Cabaret",
-    "Variété",
-    "Voetbal",
-    "Motorsport",
-    "Motorracen",
-    "Formule",
-    "Wielrennen",
-    "Schaats"
+    "Variété"
   ],
   "genres_niet_tonen": [
     "Kinderen",

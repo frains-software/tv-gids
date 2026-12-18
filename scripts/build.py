@@ -98,6 +98,7 @@ def markeer_profiel(events, profiel):
     tref = [t.lower() for t in profiel.get("trefwoorden", []) if t.strip()]
     weg = [n.lower() for n in profiel.get("niet_tonen", []) if n.strip()]
     clubs = [c.lower() for c in profiel.get("clubs", []) if c.strip()]
+    comps = [c.lower() for c in profiel.get("competities", []) if c.strip()]
     gen = [g.lower() for g in profiel.get("genres", []) if g.strip()]
     gen_weg = [g.lower() for g in profiel.get("genres_niet_tonen", []) if g.strip()]
     for ev in events:
@@ -108,6 +109,8 @@ def markeer_profiel(events, profiel):
         if not any("talkshow" in x for x in genres):  # alleen wedstrijden en samenvattingen
             kop = f"{titel} {ev.get('sub', '').lower()}"
             m += [f"club: {c}" for c in clubs if c in kop]
+            if ev.get("live"):  # competities van je clubs: alleen live wedstrijden
+                m += [f"genre: {c}" for c in comps if c in titel]
         m += [f"genre: {g}" for g in gen if any(g in x for x in genres)]
         if m:
             ev["match"] = m

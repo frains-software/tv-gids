@@ -12,7 +12,8 @@ Alles wat persoonlijk is staat in `profiel.json`:
 - `clubs`: clubnamen; alleen wedstrijden en samenvattingen (titel of afleveringsnaam), geen praatprogramma's.
 - `trefwoorden`: woorden die in titel, omschrijving, genre of cast mogen voorkomen.
 - `niet_tonen`: (delen van) titels die je nooit wilt zien.
-- `genres`: genres die als "voor jou" gemarkeerd worden (deel van de genrenaam volstaat).
+- `competities`: competities van je clubs; alleen live wedstrijden tellen als "voor jou".
+- `genres`: genres die op je favorieten lijken en als "voor jou" gemarkeerd worden. Houd dit smal.
 - `genres_niet_tonen`: genres die helemaal verborgen worden.
 - `streamingdiensten`: diensten waarvoor "ook te streamen" wordt getoond.
 - `smaak`: vrije tekst waarop de AI-selectie zich baseert.
