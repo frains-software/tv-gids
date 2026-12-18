@@ -1,15 +1,67 @@
 {
   "zenders": [
-    "NPO 1", "NPO 2", "NPO 3",
-    "RTL 4", "RTL 5", "SBS6", "RTL 7", "Veronica / Disney Jr.", "Net5", "RTL 8", "RTL Z", "SBS9",
-    "ESPN", "ESPN 2", "ESPN 3", "ESPN 4",
-    "Ziggo Sport 1", "Ziggo Sport 2", "Ziggo Sport 3", "Ziggo Sport 4", "Ziggo Sport 5", "Ziggo Sport 6",
-    "Eurosport 1", "Eurosport 2",
-    "Film1 Premiere", "Film1 Action", "Film1 Family", "Film1 Drama"
+    "NPO 1",
+    "NPO 2",
+    "NPO 3",
+    "RTL 4",
+    "RTL 5",
+    "SBS6",
+    "RTL 7",
+    "Veronica / Disney Jr.",
+    "Net5",
+    "RTL 8",
+    "RTL Z",
+    "SBS9",
+    "ESPN",
+    "ESPN 2",
+    "ESPN 3",
+    "ESPN 4",
+    "Ziggo Sport 1",
+    "Ziggo Sport 2",
+    "Ziggo Sport 3",
+    "Ziggo Sport 4",
+    "Ziggo Sport 5",
+    "Ziggo Sport 6",
+    "Eurosport 1",
+    "Eurosport 2",
+    "Film1 Premiere",
+    "Film1 Action",
+    "Film1 Family",
+    "Film1 Drama"
   ],
-  "streamingdiensten": ["Netflix", "Videoland", "Amazon Prime Video"],
+  "streamingdiensten": [
+    "Netflix",
+    "Videoland",
+    "Amazon Prime Video"
+  ],
   "favorieten": [],
   "trefwoorden": [],
-  "niet_tonen": [],
-  "smaak": "Vul hier in gewone taal in wat je graag kijkt en wat juist niet."
+  "niet_tonen": [
+    "Teleshopping",
+    "Tel Sell"
+  ],
+  "smaak": "Ik kijk graag documentaires (natuur, geschiedenis, wetenschap, reizen, onderzoeksjournalistiek) en amusement zoals quizzen, spelshows en cabaret. Bij sport volg ik voetbal, Formule 1 en andere motorsport, wielrennen en schaatsen; live wedstrijden en races gaan voor op samenvattingen en praatprogramma's. Geen kinderprogramma's, geen teleshopping en liever geen herhalingen.",
+  "genres": [
+    "Documentaire",
+    "Natuur",
+    "Reizen",
+    "Wetenschap",
+    "Biografie",
+    "Spelshow",
+    "Entertainment",
+    "Cabaret",
+    "Variété",
+    "Voetbal",
+    "Motorsport",
+    "Motorracen",
+    "Formule",
+    "Wielrennen",
+    "Schaats"
+  ],
+  "genres_niet_tonen": [
+    "Kinderen",
+    "Kids en familie",
+    "Shoppen",
+    "Veiling"
+  ]
 }

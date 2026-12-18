@@ -97,13 +97,17 @@ def markeer_profiel(events, profiel):
     fav = [f.lower() for f in profiel.get("favorieten", []) if f.strip()]
     tref = [t.lower() for t in profiel.get("trefwoorden", []) if t.strip()]
     weg = [n.lower() for n in profiel.get("niet_tonen", []) if n.strip()]
+    gen = [g.lower() for g in profiel.get("genres", []) if g.strip()]
+    gen_weg = [g.lower() for g in profiel.get("genres_niet_tonen", []) if g.strip()]
     for ev in events:
         titel = ev["t"].lower()
         tekst = " ".join([titel, ev.get("sub", ""), ev.get("d", ""), " ".join(ev.get("g", [])), " ".join(ev.get("cast", []))]).lower()
+        genres = [g.lower() for g in ev.get("g", [])]
         m = [f"favoriet: {f}" for f in fav if f in titel] + [f"trefwoord: {t}" for t in tref if t in tekst]
+        m += [f"genre: {g}" for g in gen if any(g in x for x in genres)]
         if m:
             ev["match"] = m
-        if any(n in titel for n in weg):
+        if any(n in titel for n in weg) or any(g in x for g in gen_weg for x in genres):
             ev["verborgen"] = True
 
 
@@ -182,7 +186,7 @@ def ai_selectie(events, zenders, profiel, dagen):
         "binnen één dag, en kies geen dagelijkse vaste prik (journaal, weer) tenzij het profiel daarom "
         "vraagt. Geef bij elke keuze één korte Nederlandse zin waarom dit bij deze kijker past; die zin "
         "komt letterlijk op de pagina te staan.\n\n"
-        f"Profiel:\n{json.dumps({k: profiel.get(k) for k in ('smaak', 'favorieten', 'trefwoorden', 'niet_tonen')}, ensure_ascii=False)}\n\n"
+        f"Profiel:\n{json.dumps({k: profiel.get(k) for k in ('smaak', 'favorieten', 'trefwoorden', 'genres', 'niet_tonen', 'genres_niet_tonen')}, ensure_ascii=False)}\n\n"
         f"Uitzendingen:\n{json.dumps(kandidaten, ensure_ascii=False)}"
     )
     schema = {

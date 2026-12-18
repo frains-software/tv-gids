@@ -11,6 +11,8 @@ Alles wat persoonlijk is staat in `profiel.json`:
 - `favorieten`: (delen van) programmatitels die je wilt volgen.
 - `trefwoorden`: woorden die in titel, omschrijving, genre of cast mogen voorkomen.
 - `niet_tonen`: (delen van) titels die je nooit wilt zien.
+- `genres`: genres die als "voor jou" gemarkeerd worden (deel van de genrenaam volstaat).
+- `genres_niet_tonen`: genres die helemaal verborgen worden.
 - `streamingdiensten`: diensten waarvoor "ook te streamen" wordt getoond.
 - `smaak`: vrije tekst waarop de AI-selectie zich baseert.
 
