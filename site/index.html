@@ -14,7 +14,7 @@ header{background:var(--bg);padding:10px 16px 0}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:1300px;margin:auto}
 h1{font-size:18px;margin:0 8px 0 0}
 h2{font-size:16px;margin:26px 0 10px}
-main{max-width:1300px;margin:auto;padding:0 16px 60px}
+main{max-width:1300px;margin:auto;padding:0 16px 60px;min-height:100vh}
 button,input{font:inherit;color:inherit}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -124,9 +124,9 @@ function render(){
     h+="<h2>Tips voor jou</h2><div class='grid'>"+top.map(({t,e})=>`<div class="card"><button class="tip" data-id="${esc(e.id)}">${e.tmdb&&e.tmdb.poster?`<img src="${esc(e.tmdb.poster)}" alt="">`:""}<span><span class="t"><b>${esc(e.t)}</b></span>${tags(e)}<br><span class="meta">${tijd(e.s)} · ${esc(D.z[e.z])}</span><div class="w">${esc(t.waarom)}</div></span></button></div>`).join("")+"</div>";
   }
   const sterk=e=>e.match.some(m=>!m.startsWith("genre:"));
-  const jouw=vandaag.filter(e=>e.match&&!e.verborgen&&e.e>nu()).sort((a,b)=>sterk(b)-sterk(a)||a.s-b.s);
+  const jouw=vandaag.filter(e=>e.match&&sterk(e)&&!e.verborgen&&e.e>nu());
   if(jouw.length&&!zoekt){
-    h+="<h2>Je favorieten en trefwoorden</h2><div class='card'>"+jouw.slice(0,25).map(e=>rij(e,true)).join("")+"</div>";
+    h+="<h2>Je favorieten</h2><div class='card'>"+jouw.slice(0,8).map(e=>rij(e,true)).join("")+"</div>";
   }
   if(zoekt){
     const r=D.events.filter(e=>e.dag==dag&&past(e));
@@ -161,19 +161,19 @@ function toon(spring){
     if(top<0||spring=="altijd")window.scrollBy({top,behavior:"smooth"});
   }
 }
-function stap(d){
+function stap(d,spring){
   const kaarten=[...document.querySelectorAll(".zgrid>.card")];
   const i=kaarten.findIndex(k=>k.dataset.z==actief)+d;
   if(i<0||i>=kaarten.length)return;
-  actief=kaarten[i].dataset.z;toon(true);
+  actief=kaarten[i].dataset.z;toon(spring||true);
 }
 smal.addEventListener("change",()=>toon());
 let raak=null;
-document.addEventListener("touchstart",ev=>{raak=ev.touches.length==1&&ev.target.closest(".zgrid")?{x:ev.touches[0].clientX,y:ev.touches[0].clientY}:null},{passive:true});
+document.addEventListener("touchstart",ev=>{raak=ev.touches.length==1&&ev.target.closest("main")&&document.querySelector(".zgrid")?{x:ev.touches[0].clientX,y:ev.touches[0].clientY}:null},{passive:true});
 document.addEventListener("touchend",ev=>{
   if(!raak||!smal.matches)return;
   const t=ev.changedTouches[0],dx=t.clientX-raak.x,dy=t.clientY-raak.y;raak=null;
-  if(Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy)){veeg=Date.now();stap(dx<0?1:-1)}
+  if(Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy)){veeg=Date.now();stap(dx<0?1:-1,"altijd")}
 },{passive:true});
 let veeg=0;
 function detail(e){
@@ -204,7 +204,7 @@ fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status
   dag=d.dagen[0];
   const u=uur(nu());deel=(DELEN.find(x=>u>=x[1]&&u<x[2])||DELEN[2])[0];
   render();setInterval(render,60000);
-  $("voet").innerHTML=`Bijgewerkt ${new Date(d.gemaakt*1000).toLocaleString("nl-NL",{timeZone:"Europe/Amsterdam",dateStyle:"long",timeStyle:"short"})}. Programmagegevens: Ziggo GO. Versie 5.`+(d.tmdb?' Film- en seriegegevens: <a href="https://www.themoviedb.org">TMDB</a>; streamingaanbod: <a href="https://www.justwatch.com/nl">JustWatch</a>. Deze gids gebruikt de TMDB API maar is niet door TMDB goedgekeurd of gecertificeerd.':"");
+  $("voet").innerHTML=`Bijgewerkt ${new Date(d.gemaakt*1000).toLocaleString("nl-NL",{timeZone:"Europe/Amsterdam",dateStyle:"long",timeStyle:"short"})}. Programmagegevens: Ziggo GO. Versie 6.`+(d.tmdb?' Film- en seriegegevens: <a href="https://www.themoviedb.org">TMDB</a>; streamingaanbod: <a href="https://www.justwatch.com/nl">JustWatch</a>. Deze gids gebruikt de TMDB API maar is niet door TMDB goedgekeurd of gecertificeerd.':"");
 }).catch(e=>{$("main").innerHTML=`<p class="leeg">De gids kon niet geladen worden (${esc(e.message)}).</p>`});
 </script>
 </body>
