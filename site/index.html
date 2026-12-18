@@ -10,16 +10,24 @@
 @media(prefers-color-scheme:dark){:root{--bg:#141413;--card:#1f1e1c;--ink:#f0ede6;--mute:#a19c91;--line:#33312d;--acc:#ff8a5c;--acc-bg:#3a231a;--now:#3a3418;--ok:#5fd39a}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{background:var(--bg);padding:10px 16px 0}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:1300px;margin:auto}
-h1{font-size:18px;margin:0 8px 0 0}
+header{background:var(--bg);padding:12px 16px 4px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;max-width:1300px;margin:auto}
+h1{font-size:18px;margin:0;flex:1;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:2px}
+.seg .chip{border:0;background:none;padding:4px 12px}
+select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 10px}
+#filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto}
+#filters::-webkit-scrollbar{display:none}
+#filters .chip{flex:none}
+.breek{display:none;flex-basis:100%;height:0}
 h2{font-size:16px;margin:26px 0 10px}
 main{max-width:1300px;margin:auto;padding:0 16px 60px;min-height:100vh}
 button,input{font:inherit;color:inherit}
+.ev{position:relative}
+.balk{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);border-radius:0 2px 2px 0}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.sep{width:1px;height:22px;background:var(--line)}
-input[type=search]{flex:1;min-width:150px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px}
+input[type=search]{flex:1 1 220px;max-width:340px;min-width:150px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .card h3{margin:0;padding:8px 12px;font-size:14px;border-bottom:1px solid var(--line)}
@@ -27,7 +35,6 @@ input[type=search]{flex:1;min-width:150px;border:1px solid var(--line);backgroun
 .ev:last-child{border-bottom:0}
 .ev:hover{background:var(--acc-bg)}
 .ev.nu{background:var(--now)}
-.ev.voorbij{opacity:.5}
 .ev time{font-variant-numeric:tabular-nums;color:var(--mute);flex:none;width:42px}
 .ev .t{font-weight:600}
 .ev .s{color:var(--mute);font-size:13px}
@@ -50,7 +57,10 @@ a{color:var(--acc)}
 #zenders:empty{display:none}
 #zenders .chip{flex:none;font-size:13px;padding:3px 10px}
 .card{scroll-margin-top:var(--kop,120px)}
-@media(max-width:700px){.sep{display:none}
+@media(max-width:700px){.breek{display:block}
+input[type=search]{max-width:none;flex-basis:100%}
+#filters{flex:1 1 0;min-width:0}
+select{flex:none;max-width:45%}
 .zgrid{display:block;touch-action:pan-y}
 .zgrid>.card{display:none}
 .zgrid>.card.actief{display:block}
@@ -63,8 +73,9 @@ a{color:var(--acc)}
 <body>
 <header><div class="bar">
   <h1>Mijn tv-gids</h1>
-  <span id="dagen"></span><span class="sep"></span>
-  <span id="delen"></span><span class="sep"></span>
+  <span id="dagen" class="seg"></span>
+  <span class="breek"></span>
+  <select id="deel" aria-label="Dagdeel"></select>
   <span id="filters"></span>
   <input type="search" id="zoek" placeholder="Zoek titel, acteur, genre…" aria-label="Zoeken">
 </div></header>
@@ -82,10 +93,11 @@ const fmt=new Intl.DateTimeFormat("nl-NL",{hour:"2-digit",minute:"2-digit",timeZ
 const tijd=s=>fmt.format(new Date(s*1000));
 const uur=s=>{const [h,m]=tijd(s).split(":").map(Number);return (h<6?h+24:h)+m/60};
 const nu=()=>Date.now()/1000;
-const dagNaam=(d,i)=>i==0?"Vandaag":i==1?"Morgen":new Date(d+"T12:00").toLocaleDateString("nl-NL",{weekday:"long"});
+const tvDag=()=>new Date(Date.now()-6*3600e3).toLocaleDateString("sv-SE",{timeZone:"Europe/Amsterdam"});
+const dagNaam=d=>{const v=Math.round((new Date(d+"T12:00")-new Date(tvDag()+"T12:00"))/864e5);const n=new Date(d+"T12:00").toLocaleDateString("nl-NL",{weekday:"long"});return v==0?"Vandaag":v==1?"Morgen":n[0].toUpperCase()+n.slice(1)};
 const isSport=e=>(e.g||[]).some(g=>/sport|voetbal|wielr|tennis|formule|darts|schaats|golf|hockey|basketbal|motor/i.test(g));
 function past(e){
-  if(e.verborgen)return false;
+  if(e.verborgen||e.e<=nu())return false;
   if(filter=="Voor jou"&&!e.match)return false;
   if(filter=="Films"&&!e.film)return false;
   if(filter=="Sport"&&!isSport(e))return false;
@@ -103,23 +115,26 @@ function tags(e){
   return h;
 }
 function rij(e,metZender){
-  const n=nu(),cls=e.e<=n?"voorbij":e.s<=n?"nu":"";
+  const n=nu(),bezig=e.s<=n&&e.e>n,cls=bezig?"nu":"";
   const sub=[metZender?D.z[e.z]:"",e.afl&&/^Aflevering \d+$/.test(e.sub)?"":e.sub,e.afl].filter(Boolean).join(" · ");
-  return `<button class="ev ${cls}" data-id="${esc(e.id)}"><time>${tijd(e.s)}</time><span><span class="t">${esc(e.t)}</span>${tags(e)}${sub?`<br><span class="s">${esc(sub)}</span>`:""}</span></button>`;
+  return `<button class="ev ${cls}" data-id="${esc(e.id)}"><time>${tijd(e.s)}</time><span><span class="t">${esc(e.t)}</span>${tags(e)}${sub?`<br><span class="s">${esc(sub)}</span>`:""}</span>${bezig?`<span class="balk" style="width:${Math.round((n-e.s)/(e.e-e.s)*100)}%"></span>`:""}</button>`;
 }
 function chips(el,items,actief,kies){
   el.innerHTML=items.map(([k,l])=>`<button class="chip" aria-pressed="${k==actief}" data-k="${esc(k)}">${esc(l)}</button>`).join(" ");
   el.onclick=ev=>{const b=ev.target.closest("button");if(b){kies(b.dataset.k);render()}};
 }
 function render(){
-  chips($("dagen"),D.dagen.map((d,i)=>[d,dagNaam(d,i)]),dag,k=>dag=k);
-  chips($("delen"),DELEN.map(d=>[d[0],d[0]]).concat([["Hele dag","Hele dag"]]),deel,k=>deel=k);
+  chips($("dagen"),D.dagen.map(d=>[d,dagNaam(d)]),dag,k=>dag=k);
+  const isNu=dag==tvDag(),u=uur(nu());
+  const opties=DELEN.filter(d=>!isNu||d[2]>u).map(d=>d[0]).concat([isNu?"Rest van de dag":"Hele dag"]);
+  if(!opties.includes(deel))deel=/dag$/.test(deel)?opties[opties.length-1]:opties[0];
+  $("deel").innerHTML=opties.map(o=>`<option${o==deel?" selected":""}>${esc(o)}</option>`).join("");
   chips($("filters"),FILTERS.map(f=>[f,f]),filter,k=>filter=k);
   const vandaag=D.events.filter(e=>e.dag==dag);
   const [,van,tot]=DELEN.find(d=>d[0]==deel)||[0,6,30];
   const zoekt=zoek||filter!="Alles";
   let h="";
-  const top=(D.top[dag]||[]).map(t=>({t,e:D.byId[t.id]})).filter(x=>x.e);
+  const top=(D.top[dag]||[]).map(t=>({t,e:D.byId[t.id]})).filter(x=>x.e&&x.e.e>nu());
   if(top.length&&!zoekt){
     h+="<h2>Tips voor jou</h2><div class='grid'>"+top.map(({t,e})=>`<div class="card"><button class="tip" data-id="${esc(e.id)}">${e.tmdb&&e.tmdb.poster?`<img src="${esc(e.tmdb.poster)}" alt="">`:""}<span><span class="t"><b>${esc(e.t)}</b></span>${tags(e)}<br><span class="meta">${tijd(e.s)} · ${esc(D.z[e.z])}</span><div class="w">${esc(t.waarom)}</div></span></button></div>`).join("")+"</div>";
   }
@@ -132,12 +147,12 @@ function render(){
     const r=D.events.filter(e=>e.dag==dag&&past(e));
     h+=`<h2>${r.length} resultaten</h2>`+(r.length?"<div class='card'>"+r.slice(0,300).map(e=>rij(e,true)).join("")+"</div>":"<p class='leeg'>Niets gevonden op deze dag.</p>");
   }else{
-    h+=`<h2>${esc(deel)}</h2><div class="grid zgrid">`;
+    let kaarten="";
     for(const z of D.zenders){
-      const evs=vandaag.filter(e=>e.z==z.id&&!e.verborgen&&uur(e.s)<tot&&(uur(e.s)>=van||(e.e-e.s)/3600+uur(e.s)>van)&&e.dag==dag);
-      if(evs.length)h+=`<div class="card" data-z="${esc(z.id)}"><h3><button class="wissel" data-stap="-1" aria-label="Vorige zender">‹</button><span>${esc(z.naam)}</span><button class="wissel" data-stap="1" aria-label="Volgende zender">›</button></h3>${evs.map(e=>rij(e,false)).join("")}</div>`;
+      const evs=vandaag.filter(e=>e.z==z.id&&!e.verborgen&&e.e>nu()&&uur(e.s)<tot&&(uur(e.s)>=van||(e.e-e.s)/3600+uur(e.s)>van));
+      if(evs.length)kaarten+=`<div class="card" data-z="${esc(z.id)}"><h3><button class="wissel" data-stap="-1" aria-label="Vorige zender">‹</button><span>${esc(z.naam)}</span><button class="wissel" data-stap="1" aria-label="Volgende zender">›</button></h3>${evs.map(e=>rij(e,false)).join("")}</div>`;
     }
-    h+="</div>";
+    h+=`<h2>${esc(deel)}</h2>`+(kaarten?`<div class="grid zgrid">${kaarten}</div>`:"<p class='leeg'>Geen programma's meer in dit dagdeel.</p>");
   }
   $("main").innerHTML=h;
   const kaarten=[...document.querySelectorAll(".card[data-z]")];
@@ -201,10 +216,12 @@ document.addEventListener("click",ev=>{
 $("zoek").addEventListener("input",ev=>{zoek=ev.target.value.trim().toLowerCase();render()});
 fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
   D=d;D.z=Object.fromEntries(d.zenders.map(z=>[z.id,z.naam]));D.byId=Object.fromEntries(d.events.map(e=>[e.id,e]));
-  dag=d.dagen[0];
+  dag=d.dagen.includes(tvDag())?tvDag():d.dagen[0];
   const u=uur(nu());deel=(DELEN.find(x=>u>=x[1]&&u<x[2])||DELEN[2])[0];
   render();setInterval(render,60000);
-  $("voet").innerHTML=`Bijgewerkt ${new Date(d.gemaakt*1000).toLocaleString("nl-NL",{timeZone:"Europe/Amsterdam",dateStyle:"long",timeStyle:"short"})}. Programmagegevens: Ziggo GO. Versie 6.`+(d.tmdb?' Film- en seriegegevens: <a href="https://www.themoviedb.org">TMDB</a>; streamingaanbod: <a href="https://www.justwatch.com/nl">JustWatch</a>. Deze gids gebruikt de TMDB API maar is niet door TMDB goedgekeurd of gecertificeerd.':"");
+  $("deel").addEventListener("change",ev=>{deel=ev.target.value;render()});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+  $("voet").innerHTML=`Bijgewerkt ${new Date(d.gemaakt*1000).toLocaleString("nl-NL",{timeZone:"Europe/Amsterdam",dateStyle:"long",timeStyle:"short"})}. Programmagegevens: Ziggo GO. Versie 7.`+(d.tmdb?' Film- en seriegegevens: <a href="https://www.themoviedb.org">TMDB</a>; streamingaanbod: <a href="https://www.justwatch.com/nl">JustWatch</a>. Deze gids gebruikt de TMDB API maar is niet door TMDB goedgekeurd of gecertificeerd.':"");
 }).catch(e=>{$("main").innerHTML=`<p class="leeg">De gids kon niet geladen worden (${esc(e.message)}).</p>`});
 </script>
 </body>
