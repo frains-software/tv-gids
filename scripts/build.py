@@ -2,6 +2,7 @@
 """Bouwt site/data.json: schema (Ziggo GO) + TMDB-verrijking + AI-selectie."""
 import json
 import os
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -226,6 +227,12 @@ def ai_selectie(events, zenders, profiel, dagen):
     return top
 
 
+def pagina_versie():
+    """Versie van de pagina zelf; open pagina's herladen als die verandert."""
+    m = re.search(r'const VERSIE="([^"]+)"', (ROOT / "site" / "index.html").read_text(encoding="utf-8"))
+    return m.group(1) if m else ""
+
+
 def main():
     profiel = json.loads((ROOT / "profiel.json").read_text(encoding="utf-8"))
     nu = datetime.now(TZ)
@@ -260,7 +267,7 @@ def main():
 
     events.sort(key=lambda e: (e["s"], e["z"]))
     data = {"gemaakt": int(nu.timestamp()), "dagen": dagen, "zenders": zenders, "events": events, "top": top,
-            "tmdb": bool(os.environ.get("TMDB_API_KEY"))}
+            "tmdb": bool(os.environ.get("TMDB_API_KEY")), "pagina": pagina_versie()}
     (ROOT / "site" / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Klaar: {len(events)} uitzendingen geschreven")
 
