@@ -50,7 +50,10 @@ a{color:var(--acc)}
 #zenders:empty{display:none}
 #zenders .chip{flex:none;font-size:13px;padding:3px 10px}
 .card{scroll-margin-top:var(--kop,120px)}
-@media(max-width:700px){.sep{display:none}}
+@media(max-width:700px){.sep{display:none}
+.zgrid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;align-items:flex-start;scrollbar-width:none}
+.zgrid::-webkit-scrollbar{display:none}
+.zgrid>.card{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}}
 </style>
 </head>
 <body>
@@ -125,17 +128,33 @@ function render(){
     const r=D.events.filter(e=>e.dag==dag&&past(e));
     h+=`<h2>${r.length} resultaten</h2>`+(r.length?"<div class='card'>"+r.slice(0,300).map(e=>rij(e,true)).join("")+"</div>":"<p class='leeg'>Niets gevonden op deze dag.</p>");
   }else{
-    h+=`<h2>${esc(deel)}</h2><div class="grid">`;
+    h+=`<h2>${esc(deel)}</h2><div class="grid zgrid">`;
     for(const z of D.zenders){
       const evs=vandaag.filter(e=>e.z==z.id&&!e.verborgen&&uur(e.s)<tot&&(uur(e.s)>=van||(e.e-e.s)/3600+uur(e.s)>van)&&e.dag==dag);
       if(evs.length)h+=`<div class="card" data-z="${esc(z.id)}"><h3>${esc(z.naam)}</h3>${evs.map(e=>rij(e,false)).join("")}</div>`;
     }
     h+="</div>";
   }
+  const oud=document.querySelector(".zgrid"),links=oud?oud.scrollLeft:0;
   $("main").innerHTML=h;
   const kaarten=[...document.querySelectorAll(".card[data-z]")];
   $("zenders").innerHTML=kaarten.map(k=>`<button class="chip" data-naar="${esc(k.dataset.z)}">${esc(D.z[k.dataset.z])}</button>`).join("");
   document.documentElement.style.setProperty("--kop",($("zenders").offsetHeight+10)+"px");
+  const zg=document.querySelector(".zgrid");huidig=-1;
+  if(zg){zg.scrollLeft=links;zg.addEventListener("scroll",volg,{passive:true});volg()}
+}
+// op een telefoon staan de zenders naast elkaar: vegen wisselt van zender
+let huidig=-1;
+function volg(){
+  const zg=document.querySelector(".zgrid"),knoppen=[...$("zenders").children];
+  if(!zg||zg.scrollWidth<=zg.clientWidth+5){knoppen.forEach(k=>k.removeAttribute("aria-pressed"));return}
+  const kaarten=[...zg.children],i=kaarten.findIndex(k=>k.offsetLeft-zg.offsetLeft>=zg.scrollLeft-zg.clientWidth/2);
+  if(i<0||i==huidig)return;
+  const eerste=huidig<0;huidig=i;
+  knoppen.forEach((k,n)=>k.setAttribute("aria-pressed",n==i));
+  $("zenders").scrollTo({left:knoppen[i].offsetLeft-16,behavior:eerste?"auto":"smooth"});
+  const top=zg.getBoundingClientRect().top-$("zenders").offsetHeight-10;
+  if(!eerste&&top<0)window.scrollBy({top,behavior:"smooth"});
 }
 function detail(e){
   const t=e.tmdb||{};
@@ -151,7 +170,7 @@ function detail(e){
 }
 document.addEventListener("click",ev=>{
   const n=ev.target.closest("[data-naar]");
-  if(n){const k=document.querySelector(`.card[data-z="${CSS.escape(n.dataset.naar)}"]`);if(k)k.scrollIntoView({behavior:"smooth",block:"start"});return}
+  if(n){const k=document.querySelector(`.card[data-z="${CSS.escape(n.dataset.naar)}"]`);if(k)k.scrollIntoView({behavior:"smooth",block:"start",inline:"start"});return}
   const b=ev.target.closest("[data-id]");if(b)detail(D.byId[b.dataset.id]);
   if(ev.target===$("dlg"))$("dlg").close();
 });
