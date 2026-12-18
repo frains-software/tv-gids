@@ -88,7 +88,7 @@ function past(e){
 }
 function tags(e){
   let h="";
-  if(e.match)h+='<span class="tag">voor jou</span>';
+  if(e.match)h+=`<span class="tag">${e.match.some(m=>!m.startsWith("genre:"))?"★ favoriet":"voor jou"}</span>`;
   if(e.live)h+='<span class="tag">live</span>';
   if(e.film)h+='<span class="tag">film</span>';
   if(e.tmdb&&e.tmdb.cijfer&&e.tmdb.stemmen>=50)h+=`<span class="tag">${e.tmdb.cijfer.toFixed(1)}</span>`;
@@ -116,7 +116,8 @@ function render(){
   if(top.length&&!zoekt){
     h+="<h2>Tips voor jou</h2><div class='grid'>"+top.map(({t,e})=>`<div class="card"><button class="tip" data-id="${esc(e.id)}">${e.tmdb&&e.tmdb.poster?`<img src="${esc(e.tmdb.poster)}" alt="">`:""}<span><span class="t"><b>${esc(e.t)}</b></span>${tags(e)}<br><span class="meta">${tijd(e.s)} · ${esc(D.z[e.z])}</span><div class="w">${esc(t.waarom)}</div></span></button></div>`).join("")+"</div>";
   }
-  const jouw=vandaag.filter(e=>e.match&&!e.verborgen&&e.e>nu());
+  const sterk=e=>e.match.some(m=>!m.startsWith("genre:"));
+  const jouw=vandaag.filter(e=>e.match&&!e.verborgen&&e.e>nu()).sort((a,b)=>sterk(b)-sterk(a)||a.s-b.s);
   if(jouw.length&&!zoekt){
     h+="<h2>Je favorieten en trefwoorden</h2><div class='card'>"+jouw.slice(0,25).map(e=>rij(e,true)).join("")+"</div>";
   }
