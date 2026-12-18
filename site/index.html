@@ -10,7 +10,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#141413;--card:#1f1e1c;--ink:#f0ede6;--mute:#a19c91;--line:#33312d;--acc:#ff8a5c;--acc-bg:#3a231a;--now:#3a3418;--ok:#5fd39a}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+header{background:var(--bg);padding:10px 16px 0}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:1300px;margin:auto}
 h1{font-size:18px;margin:0 8px 0 0}
 h2{font-size:16px;margin:26px 0 10px}
@@ -46,6 +46,10 @@ dialog p{margin:10px 0}
 .sluit{margin-top:8px}
 footer{max-width:1300px;margin:auto;padding:0 16px 30px;color:var(--mute);font-size:12px}
 a{color:var(--acc)}
+#zenders{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:8px max(16px,calc((100% - 1268px)/2));scrollbar-width:thin}
+#zenders:empty{display:none}
+#zenders .chip{flex:none;font-size:13px;padding:3px 10px}
+.card{scroll-margin-top:var(--kop,120px)}
 @media(max-width:700px){.sep{display:none}}
 </style>
 </head>
@@ -57,6 +61,7 @@ a{color:var(--acc)}
   <span id="filters"></span>
   <input type="search" id="zoek" placeholder="Zoek titel, acteur, genre…" aria-label="Zoeken">
 </div></header>
+<nav id="zenders" aria-label="Ga naar zender"></nav>
 <main id="main"><p class="leeg">Gids laden…</p></main>
 <footer id="voet"></footer>
 <dialog id="dlg"></dialog>
@@ -122,11 +127,14 @@ function render(){
     h+=`<h2>${esc(deel)}</h2><div class="grid">`;
     for(const z of D.zenders){
       const evs=vandaag.filter(e=>e.z==z.id&&!e.verborgen&&uur(e.s)<tot&&(uur(e.s)>=van||(e.e-e.s)/3600+uur(e.s)>van)&&e.dag==dag);
-      if(evs.length)h+=`<div class="card"><h3>${esc(z.naam)}</h3>${evs.map(e=>rij(e,false)).join("")}</div>`;
+      if(evs.length)h+=`<div class="card" data-z="${esc(z.id)}"><h3>${esc(z.naam)}</h3>${evs.map(e=>rij(e,false)).join("")}</div>`;
     }
     h+="</div>";
   }
   $("main").innerHTML=h;
+  const kaarten=[...document.querySelectorAll(".card[data-z]")];
+  $("zenders").innerHTML=kaarten.map(k=>`<button class="chip" data-naar="${esc(k.dataset.z)}">${esc(D.z[k.dataset.z])}</button>`).join("");
+  document.documentElement.style.setProperty("--kop",($("zenders").offsetHeight+10)+"px");
 }
 function detail(e){
   const t=e.tmdb||{};
@@ -141,6 +149,8 @@ function detail(e){
   $("dlg").innerHTML=h;$("dlg").showModal();
 }
 document.addEventListener("click",ev=>{
+  const n=ev.target.closest("[data-naar]");
+  if(n){const k=document.querySelector(`.card[data-z="${CSS.escape(n.dataset.naar)}"]`);if(k)k.scrollIntoView({behavior:"smooth",block:"start"});return}
   const b=ev.target.closest("[data-id]");if(b)detail(D.byId[b.dataset.id]);
   if(ev.target===$("dlg"))$("dlg").close();
 });
