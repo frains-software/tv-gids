@@ -13,7 +13,8 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 TZ = ZoneInfo("Europe/Amsterdam")
-DAGEN = 2
+DAGEN = 7
+AI_DAGEN = 2  # de AI-selectie alleen voor vandaag en morgen, dat houdt de aanvraag klein
 DAGSTART_UUR = 6  # een tv-dag loopt van 06:00 tot 06:00
 ZIGGO = "https://spark-prod-nl.gnp.cloud.ziggogo.tv/eng/web"
 SEGMENT = "https://static.spark.ziggogo.tv/eng/web/epg-service-lite/nl/nl/events/segments/{}"
@@ -257,7 +258,7 @@ def main():
     top = {}
     if os.environ.get("ANTHROPIC_API_KEY"):
         try:
-            top = ai_selectie(events, zenders, profiel, dagen)
+            top = ai_selectie(events, zenders, profiel, dagen[:AI_DAGEN])
             print(f"AI-selectie: {sum(len(v) for v in top.values())} keuzes")
         except Exception as e:  # de gids moet ook zonder AI verschijnen
             print(f"AI-selectie mislukt: {e}", file=sys.stderr)

@@ -17,8 +17,11 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 header{background:var(--bg);padding:12px 16px 4px}
 .bar{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;max-width:1300px;margin:auto}
-h1{font-size:18px;margin:0;flex:1;white-space:nowrap}
-.seg{display:inline-flex;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:2px}
+h1{font-size:18px;margin:0;flex:none;white-space:nowrap}
+#dagen{flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;margin-left:auto}
+#dagen::-webkit-scrollbar{display:none}
+#dagen .chip{flex:none;white-space:nowrap}
+.seg{display:flex;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:2px}
 .seg .chip{border:0;background:none;padding:4px 12px}
 select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 10px}
 #filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto}
@@ -40,6 +43,10 @@ input[type=search]{flex:1 1 220px;max-width:340px;min-width:150px;border:1px sol
 .ev:last-child{border-bottom:0}
 .ev:hover{background:var(--acc-bg)}
 .ev.nu{background:var(--now)}
+.ev time.breed{width:74px;white-space:nowrap}
+details.later{margin-top:14px}
+details.later summary{cursor:pointer;font-weight:600;padding:6px 0}
+details.later .card{margin-top:6px}
 .ev time{font-variant-numeric:tabular-nums;color:var(--mute);flex:none;width:42px}
 .ev .t{font-weight:600}
 .ev .s{color:var(--mute);font-size:13px}
@@ -63,6 +70,7 @@ a{color:var(--acc)}
 #zenders .chip{flex:none;font-size:13px;padding:3px 10px}
 .card{scroll-margin-top:var(--kop,120px)}
 @media(max-width:700px){.breek{display:block}
+#dagen{flex:1 1 0}
 input[type=search]{max-width:none;flex-basis:100%}
 #filters{flex:1 1 0;min-width:0}
 select{flex:none;max-width:45%}
@@ -91,6 +99,7 @@ select{flex:none;max-width:45%}
 <script>
 const DELEN=[["Ochtend",6,12],["Middag",12,18],["Avond",18,24],["Nacht",24,30]];
 const FILTERS=["Alles","Voor jou","Films","Sport","Live"];
+let laterOpen=false;
 let D,dag,deel,filter="Alles",zoek="";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -99,7 +108,8 @@ const tijd=s=>fmt.format(new Date(s*1000));
 const uur=s=>{const [h,m]=tijd(s).split(":").map(Number);return (h<6?h+24:h)+m/60};
 const nu=()=>Date.now()/1000;
 const tvDag=()=>new Date(Date.now()-6*3600e3).toLocaleDateString("sv-SE",{timeZone:"Europe/Amsterdam"});
-const dagNaam=d=>{const v=Math.round((new Date(d+"T12:00")-new Date(tvDag()+"T12:00"))/864e5);const n=new Date(d+"T12:00").toLocaleDateString("nl-NL",{weekday:"long"});return v==0?"Vandaag":v==1?"Morgen":n[0].toUpperCase()+n.slice(1)};
+const dagNaam=d=>{const v=Math.round((new Date(d+"T12:00")-new Date(tvDag()+"T12:00"))/864e5);const n=new Date(d+"T12:00").toLocaleDateString("nl-NL",{weekday:"long"});return v==0?"Vandaag":v==1?"Morgen":n.slice(0,2)+" "+(+d.slice(8))};
+const dagKort=s=>new Date(s*1000).toLocaleDateString("nl-NL",{weekday:"long",timeZone:"Europe/Amsterdam"}).slice(0,2);
 const isSport=e=>(e.g||[]).some(g=>/sport|voetbal|wielr|tennis|formule|darts|schaats|golf|hockey|basketbal|motor/i.test(g));
 function past(e){
   if(e.verborgen||e.e<=nu())return false;
@@ -119,10 +129,10 @@ function tags(e){
   for(const s of (e.tmdb&&e.tmdb.stream)||[])h+=`<span class="tag str">${esc(s)}</span>`;
   return h;
 }
-function rij(e,metZender){
+function rij(e,metZender,metDag){
   const n=nu(),bezig=e.s<=n&&e.e>n,cls=bezig?"nu":"";
   const sub=[metZender?D.z[e.z]:"",e.afl&&/^Aflevering \d+$/.test(e.sub)?"":e.sub,e.afl].filter(Boolean).join(" · ");
-  return `<button class="ev ${cls}" data-id="${esc(e.id)}"><time>${tijd(e.s)}</time><span><span class="t">${esc(e.t)}</span>${tags(e)}${sub?`<br><span class="s">${esc(sub)}</span>`:""}</span>${bezig?`<span class="balk" style="width:${Math.round((n-e.s)/(e.e-e.s)*100)}%"></span>`:""}</button>`;
+  return `<button class="ev ${cls}" data-id="${esc(e.id)}"><time${metDag?' class="breed"':""}>${metDag?dagKort(e.s)+" ":""}${tijd(e.s)}</time><span><span class="t">${esc(e.t)}</span>${tags(e)}${sub?`<br><span class="s">${esc(sub)}</span>`:""}</span>${bezig?`<span class="balk" style="width:${Math.round((n-e.s)/(e.e-e.s)*100)}%"></span>`:""}</button>`;
 }
 function chips(el,items,actief,kies){
   el.innerHTML=items.map(([k,l])=>`<button class="chip" aria-pressed="${k==actief}" data-k="${esc(k)}">${esc(l)}</button>`).join(" ");
@@ -147,6 +157,10 @@ function render(){
   const jouw=vandaag.filter(e=>e.match&&sterk(e)&&!e.verborgen&&e.e>nu());
   if(jouw.length&&!zoekt){
     h+="<h2>Je favorieten</h2><div class='card'>"+jouw.slice(0,8).map(e=>rij(e,true)).join("")+"</div>";
+  }
+  const later=D.events.filter(e=>e.dag>dag&&e.match&&sterk(e)&&!e.verborgen);
+  if(later.length&&!zoekt&&dag==tvDag()){
+    h+=`<details class="later"${laterOpen?" open":""}><summary>Later deze week: ${later.length} favorieten</summary><div class='card'>`+later.slice(0,30).map(e=>rij(e,true,true)).join("")+"</div></details>";
   }
   if(zoekt){
     const r=D.events.filter(e=>e.dag==dag&&past(e));
@@ -219,7 +233,7 @@ document.addEventListener("click",ev=>{
   if(ev.target===$("dlg"))$("dlg").close();
 });
 $("zoek").addEventListener("input",ev=>{zoek=ev.target.value.trim().toLowerCase();render()});
-const VERSIE="8";
+const VERSIE="9";
 let geladen=0;
 function laad(){
   return fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
@@ -236,6 +250,7 @@ function laad(){
   });
 }
 laad().catch(e=>{$("main").innerHTML=`<p class="leeg">De gids kon niet geladen worden (${esc(e.message)}).</p>`});
+document.addEventListener("toggle",ev=>{if(ev.target.matches&&ev.target.matches("details.later"))laterOpen=ev.target.open},true);
 $("deel").addEventListener("change",ev=>{deel=ev.target.value;render()});
 // een webapp op het beginscherm blijft dagenlang open: bij terugkeer en elk kwartier opnieuw ophalen
 const ververs=()=>{if(!D)return;if(Date.now()-geladen>5*60e3)laad().catch(()=>render());else render()};
