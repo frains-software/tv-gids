@@ -51,9 +51,13 @@ a{color:var(--acc)}
 #zenders .chip{flex:none;font-size:13px;padding:3px 10px}
 .card{scroll-margin-top:var(--kop,120px)}
 @media(max-width:700px){.sep{display:none}
-.zgrid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;align-items:flex-start;scrollbar-width:none}
-.zgrid::-webkit-scrollbar{display:none}
-.zgrid>.card{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}}
+.zgrid{display:block;touch-action:pan-y}
+.zgrid>.card{display:none}
+.zgrid>.card.actief{display:block}
+.zgrid .wissel{display:inline-block}}
+.card h3{display:flex;align-items:center;gap:8px}
+.card h3 span{flex:1}
+.wissel{display:none;border:1px solid var(--line);background:var(--bg);border-radius:8px;width:38px;height:32px;font-size:18px;line-height:1;cursor:pointer}
 </style>
 </head>
 <body>
@@ -131,31 +135,47 @@ function render(){
     h+=`<h2>${esc(deel)}</h2><div class="grid zgrid">`;
     for(const z of D.zenders){
       const evs=vandaag.filter(e=>e.z==z.id&&!e.verborgen&&uur(e.s)<tot&&(uur(e.s)>=van||(e.e-e.s)/3600+uur(e.s)>van)&&e.dag==dag);
-      if(evs.length)h+=`<div class="card" data-z="${esc(z.id)}"><h3>${esc(z.naam)}</h3>${evs.map(e=>rij(e,false)).join("")}</div>`;
+      if(evs.length)h+=`<div class="card" data-z="${esc(z.id)}"><h3><button class="wissel" data-stap="-1" aria-label="Vorige zender">‹</button><span>${esc(z.naam)}</span><button class="wissel" data-stap="1" aria-label="Volgende zender">›</button></h3>${evs.map(e=>rij(e,false)).join("")}</div>`;
     }
     h+="</div>";
   }
-  const oud=document.querySelector(".zgrid"),links=oud?oud.scrollLeft:0;
   $("main").innerHTML=h;
   const kaarten=[...document.querySelectorAll(".card[data-z]")];
   $("zenders").innerHTML=kaarten.map(k=>`<button class="chip" data-naar="${esc(k.dataset.z)}">${esc(D.z[k.dataset.z])}</button>`).join("");
   document.documentElement.style.setProperty("--kop",($("zenders").offsetHeight+10)+"px");
-  const zg=document.querySelector(".zgrid");huidig=-1;
-  if(zg){zg.scrollLeft=links;zg.addEventListener("scroll",volg,{passive:true});volg()}
+  toon();
 }
-// op een telefoon staan de zenders naast elkaar: vegen wisselt van zender
-let huidig=-1;
-function volg(){
-  const zg=document.querySelector(".zgrid"),knoppen=[...$("zenders").children];
-  if(!zg||zg.scrollWidth<=zg.clientWidth+5){knoppen.forEach(k=>k.removeAttribute("aria-pressed"));return}
-  const kaarten=[...zg.children],i=kaarten.findIndex(k=>k.offsetLeft-zg.offsetLeft>=zg.scrollLeft-zg.clientWidth/2);
-  if(i<0||i==huidig)return;
-  const eerste=huidig<0;huidig=i;
+// op een telefoon is er één zender tegelijk in beeld; vegen of de pijltjes wisselen
+const smal=matchMedia("(max-width:700px)");
+let actief=null;
+function toon(spring){
+  const kaarten=[...document.querySelectorAll(".zgrid>.card")],knoppen=[...$("zenders").children];
+  if(!smal.matches||!kaarten.length){knoppen.forEach(k=>k.removeAttribute("aria-pressed"));return}
+  let i=kaarten.findIndex(k=>k.dataset.z==actief);if(i<0)i=0;
+  actief=kaarten[i].dataset.z;
+  kaarten.forEach((k,n)=>k.classList.toggle("actief",n==i));
   knoppen.forEach((k,n)=>k.setAttribute("aria-pressed",n==i));
-  $("zenders").scrollTo({left:knoppen[i].offsetLeft-16,behavior:eerste?"auto":"smooth"});
-  const top=zg.getBoundingClientRect().top-$("zenders").offsetHeight-10;
-  if(!eerste&&top<0)window.scrollBy({top,behavior:"smooth"});
+  $("zenders").scrollTo({left:knoppen[i].offsetLeft-16,behavior:spring?"smooth":"auto"});
+  if(spring){
+    const top=kaarten[i].getBoundingClientRect().top-$("zenders").offsetHeight-10;
+    if(top<0||spring=="altijd")window.scrollBy({top,behavior:"smooth"});
+  }
 }
+function stap(d){
+  const kaarten=[...document.querySelectorAll(".zgrid>.card")];
+  const i=kaarten.findIndex(k=>k.dataset.z==actief)+d;
+  if(i<0||i>=kaarten.length)return;
+  actief=kaarten[i].dataset.z;toon(true);
+}
+smal.addEventListener("change",()=>toon());
+let raak=null;
+document.addEventListener("touchstart",ev=>{raak=ev.touches.length==1&&ev.target.closest(".zgrid")?{x:ev.touches[0].clientX,y:ev.touches[0].clientY}:null},{passive:true});
+document.addEventListener("touchend",ev=>{
+  if(!raak||!smal.matches)return;
+  const t=ev.changedTouches[0],dx=t.clientX-raak.x,dy=t.clientY-raak.y;raak=null;
+  if(Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy)){veeg=Date.now();stap(dx<0?1:-1)}
+},{passive:true});
+let veeg=0;
 function detail(e){
   const t=e.tmdb||{};
   const regels=[`${tijd(e.s)}–${tijd(e.e)} · ${esc(D.z[e.z])}`,[e.sub,e.afl,e.jaar].filter(Boolean).map(esc).join(" · "),(e.g||[]).map(esc).join(", ")].filter(Boolean);
@@ -170,7 +190,11 @@ function detail(e){
 }
 document.addEventListener("click",ev=>{
   const n=ev.target.closest("[data-naar]");
-  if(n){const k=document.querySelector(`.card[data-z="${CSS.escape(n.dataset.naar)}"]`);if(k)k.scrollIntoView({behavior:"smooth",block:"start",inline:"start"});return}
+  if(Date.now()-veeg<400)return;
+  const w=ev.target.closest("[data-stap]");if(w){stap(+w.dataset.stap);return}
+  if(n){
+    if(smal.matches){actief=n.dataset.naar;toon("altijd");return}
+    const k=document.querySelector(`.card[data-z="${CSS.escape(n.dataset.naar)}"]`);if(k)k.scrollIntoView({behavior:"smooth",block:"start"});return}
   const b=ev.target.closest("[data-id]");if(b)detail(D.byId[b.dataset.id]);
   if(ev.target===$("dlg"))$("dlg").close();
 });
@@ -180,7 +204,7 @@ fetch("data.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status
   dag=d.dagen[0];
   const u=uur(nu());deel=(DELEN.find(x=>u>=x[1]&&u<x[2])||DELEN[2])[0];
   render();setInterval(render,60000);
-  $("voet").innerHTML=`Bijgewerkt ${new Date(d.gemaakt*1000).toLocaleString("nl-NL",{timeZone:"Europe/Amsterdam",dateStyle:"long",timeStyle:"short"})}. Programmagegevens: Ziggo GO.`+(d.tmdb?' Film- en seriegegevens: <a href="https://www.themoviedb.org">TMDB</a>; streamingaanbod: <a href="https://www.justwatch.com/nl">JustWatch</a>. Deze gids gebruikt de TMDB API maar is niet door TMDB goedgekeurd of gecertificeerd.':"");
+  $("voet").innerHTML=`Bijgewerkt ${new Date(d.gemaakt*1000).toLocaleString("nl-NL",{timeZone:"Europe/Amsterdam",dateStyle:"long",timeStyle:"short"})}. Programmagegevens: Ziggo GO. Versie 5.`+(d.tmdb?' Film- en seriegegevens: <a href="https://www.themoviedb.org">TMDB</a>; streamingaanbod: <a href="https://www.justwatch.com/nl">JustWatch</a>. Deze gids gebruikt de TMDB API maar is niet door TMDB goedgekeurd of gecertificeerd.':"");
 }).catch(e=>{$("main").innerHTML=`<p class="leeg">De gids kon niet geladen worden (${esc(e.message)}).</p>`});
 </script>
 </body>
