@@ -51,6 +51,7 @@ details.later .card{margin-top:6px}
 .ev .t{font-weight:600}
 .ev .s{color:var(--mute);font-size:13px}
 .tag{display:inline-block;font-size:11px;border-radius:4px;padding:0 5px;margin-left:4px;background:var(--acc-bg);color:var(--acc);font-weight:600;vertical-align:1px}
+.tag.grijs{background:none;border:1px solid var(--line);color:var(--mute)}
 .tag.str{background:none;border:1px solid var(--ok);color:var(--ok)}
 .tip{padding:12px;display:flex;gap:12px;cursor:pointer;text-align:left;width:100%;border:0;background:none}
 .tip img{width:62px;border-radius:6px;flex:none;align-self:flex-start}
@@ -99,7 +100,9 @@ select{flex:none;max-width:45%}
 <script>
 const DELEN=[["Ochtend",6,12],["Middag",12,18],["Avond",18,24],["Nacht",24,30]];
 const FILTERS=["Alles","Voor jou","Films","Sport","Live"];
-let laterOpen=false;
+let laterOpen=false,herh=false;
+try{herh=localStorage.getItem("herh")=="1"}catch(e){}
+const zicht=e=>!e.verborgen&&(herh||!e.herh);
 let D,dag,deel,filter="Alles",zoek="";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -112,7 +115,7 @@ const dagNaam=d=>{const v=Math.round((new Date(d+"T12:00")-new Date(tvDag()+"T12
 const dagKort=s=>new Date(s*1000).toLocaleDateString("nl-NL",{weekday:"long",timeZone:"Europe/Amsterdam"}).slice(0,2);
 const isSport=e=>(e.g||[]).some(g=>/sport|voetbal|wielr|tennis|formule|darts|schaats|golf|hockey|basketbal|motor/i.test(g));
 function past(e){
-  if(e.verborgen||e.e<=nu())return false;
+  if(!zicht(e)||e.e<=nu())return false;
   if(filter=="Voor jou"&&!e.match)return false;
   if(filter=="Films"&&!e.film)return false;
   if(filter=="Sport"&&!isSport(e))return false;
@@ -124,6 +127,7 @@ function tags(e){
   let h="";
   if(e.match)h+=`<span class="tag">${e.match.some(m=>!m.startsWith("genre:"))?"★ favoriet":"voor jou"}</span>`;
   if(e.live)h+='<span class="tag">live</span>';
+  if(e.herh)h+='<span class="tag grijs">herhaling</span>';
   if(e.film)h+='<span class="tag">film</span>';
   if(e.tmdb&&e.tmdb.cijfer&&e.tmdb.stemmen>=50)h+=`<span class="tag">${e.tmdb.cijfer.toFixed(1)}</span>`;
   for(const s of (e.tmdb&&e.tmdb.stream)||[])h+=`<span class="tag str">${esc(s)}</span>`;
@@ -144,21 +148,22 @@ function render(){
   const opties=DELEN.filter(d=>!isNu||d[2]>u).map(d=>d[0]).concat([isNu?"Rest van de dag":"Hele dag"]);
   if(!opties.includes(deel))deel=/dag$/.test(deel)?opties[opties.length-1]:opties[0];
   $("deel").innerHTML=opties.map(o=>`<option${o==deel?" selected":""}>${esc(o)}</option>`).join("");
-  chips($("filters"),FILTERS.map(f=>[f,f]),filter,k=>filter=k);
+  chips($("filters"),FILTERS.map(f=>[f,f]),filter,k=>{if(k=="__herh"){herh=!herh;try{localStorage.setItem("herh",herh?"1":"0")}catch(e){}}else filter=k});
+  $("filters").insertAdjacentHTML("beforeend",` <button class="chip" aria-pressed="${herh}" data-k="__herh">Herhalingen</button>`);
   const vandaag=D.events.filter(e=>e.dag==dag);
   const [,van,tot]=DELEN.find(d=>d[0]==deel)||[0,6,30];
   const zoekt=zoek||filter!="Alles";
   let h="";
-  const top=(D.top[dag]||[]).map(t=>({t,e:D.byId[t.id]})).filter(x=>x.e&&x.e.e>nu());
+  const top=(D.top[dag]||[]).map(t=>({t,e:D.byId[t.id]})).filter(x=>x.e&&zicht(x.e)&&x.e.e>nu());
   if(top.length&&!zoekt){
     h+="<h2>Tips voor jou</h2><div class='grid'>"+top.map(({t,e})=>`<div class="card"><button class="tip" data-id="${esc(e.id)}">${e.tmdb&&e.tmdb.poster?`<img src="${esc(e.tmdb.poster)}" alt="">`:""}<span><span class="t"><b>${esc(e.t)}</b></span>${tags(e)}<br><span class="meta">${tijd(e.s)} · ${esc(D.z[e.z])}</span><div class="w">${esc(t.waarom)}</div></span></button></div>`).join("")+"</div>";
   }
   const sterk=e=>e.match.some(m=>!m.startsWith("genre:"));
-  const jouw=vandaag.filter(e=>e.match&&sterk(e)&&!e.verborgen&&e.e>nu());
+  const jouw=vandaag.filter(e=>e.match&&sterk(e)&&zicht(e)&&e.e>nu());
   if(jouw.length&&!zoekt){
     h+="<h2>Je favorieten</h2><div class='card'>"+jouw.slice(0,8).map(e=>rij(e,true)).join("")+"</div>";
   }
-  const later=D.events.filter(e=>e.dag>dag&&e.match&&sterk(e)&&!e.verborgen);
+  const later=D.events.filter(e=>e.dag>dag&&e.match&&sterk(e)&&zicht(e));
   if(later.length&&!zoekt&&dag==tvDag()){
     h+=`<details class="later"${laterOpen?" open":""}><summary>Later deze week: ${later.length} favorieten</summary><div class='card'>`+later.slice(0,30).map(e=>rij(e,true,true)).join("")+"</div></details>";
   }
@@ -170,7 +175,7 @@ function render(){
   }else{
     let kaarten="";
     for(const z of D.zenders){
-      const evs=vandaag.filter(e=>e.z==z.id&&!e.verborgen&&e.e>nu()&&uur(e.s)<tot&&(uur(e.s)>=van||(e.e-e.s)/3600+uur(e.s)>van));
+      const evs=vandaag.filter(e=>e.z==z.id&&zicht(e)&&e.e>nu()&&uur(e.s)<tot&&(uur(e.s)>=van||(e.e-e.s)/3600+uur(e.s)>van));
       if(evs.length)kaarten+=`<div class="card" data-z="${esc(z.id)}"><h3><button class="wissel" data-stap="-1" aria-label="Vorige zender">‹</button><span>${esc(z.naam)}</span><button class="wissel" data-stap="1" aria-label="Volgende zender">›</button></h3>${evs.map(e=>rij(e,false)).join("")}</div>`;
     }
     h+=`<h2>${esc(deel)}</h2>`+(kaarten?`<div class="grid zgrid">${kaarten}</div>`:"<p class='leeg'>Geen programma's meer in dit dagdeel.</p>");
@@ -235,7 +240,7 @@ document.addEventListener("click",ev=>{
   if(ev.target===$("dlg"))$("dlg").close();
 });
 $("zoek").addEventListener("input",ev=>{zoek=ev.target.value.trim().toLowerCase();render()});
-const VERSIE="10";
+const VERSIE="11";
 let geladen=0;
 function laad(){
   return fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{

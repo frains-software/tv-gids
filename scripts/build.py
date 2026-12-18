@@ -85,6 +85,7 @@ def verrijk_details(events):
             "cast": (d.get("actors") or [])[:6],
             "jaar": d.get("productionDate") or "",
             "live": bool(d.get("isLive")),
+            "prem": bool(d.get("premiere")),
             "film": "Film" in g,
             "serie": "Film" not in g and bool(d.get("seriesId")) and any(s in x.lower() for x in g for s in SERIE_GENRES),
         })
@@ -93,6 +94,25 @@ def verrijk_details(events):
             ev["afl"] = f"S{sn} A{en}"
     with ThreadPoolExecutor(12) as ex:
         list(ex.map(een, events))
+
+
+def markeer_herhalingen(events, jaar_nu):
+    """Ziggo zegt niet wat een herhaling is; dit leidt het af.
+
+    Herhaling = dezelfde aflevering of film kwam eerder in het venster al voorbij,
+    of het is een aflevering uit een productiejaar van minstens drie jaar terug.
+    Live-uitzendingen en programma's zonder afleveringscode (nieuws, weer) nooit.
+    """
+    gezien = set()
+    for ev in sorted(events, key=lambda e: e["s"]):
+        crid = ev["id"].split(",imi:")[0]
+        m = re.search(r"2F(EP|MV)\d", crid)
+        if not m or ev.get("live"):
+            continue
+        oud = m.group(1) == "EP" and not ev.get("prem") and ev.get("jaar", "").isdigit() and int(ev["jaar"]) <= jaar_nu - 3
+        if crid in gezien or oud:
+            ev["herh"] = True
+        gezien.add(crid)
 
 
 def markeer_profiel(events, profiel):
@@ -172,7 +192,7 @@ def ai_selectie(events, zenders, profiel, dagen):
     naam = {z["id"]: z["naam"] for z in zenders}
     kandidaten, index = [], {}
     for dag in dagen:
-        avond = [e for e in events if e["dag"] == dag and not e.get("verborgen")
+        avond = [e for e in events if e["dag"] == dag and not e.get("verborgen") and not e.get("herh")
                  and e["e"] - e["s"] >= 20 * 60
                  and 17 <= datetime.fromtimestamp(e["s"], TZ).hour <= 23]
         for e in avond:
@@ -248,6 +268,7 @@ def main():
         ev["dag"] = (datetime.fromtimestamp(ev["s"], TZ) - timedelta(hours=DAGSTART_UUR)).strftime("%Y-%m-%d")
     dagen = [(start + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(DAGEN)]
     events = [e for e in events if e["dag"] in dagen]
+    markeer_herhalingen(events, nu.year)
     markeer_profiel(events, profiel)
 
     if os.environ.get("TMDB_API_KEY"):
