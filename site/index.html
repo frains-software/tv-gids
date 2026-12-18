@@ -90,7 +90,7 @@ select{flex:none;max-width:45%}
   <span class="breek"></span>
   <select id="deel" aria-label="Dagdeel"></select>
   <span id="filters"></span>
-  <input type="search" id="zoek" placeholder="Zoek titel, acteur, genre…" aria-label="Zoeken">
+  <input type="search" id="zoek" placeholder="Zoek in alle dagen…" aria-label="Zoeken">
 </div></header>
 <nav id="zenders" aria-label="Ga naar zender"></nav>
 <main id="main"><p class="leeg">Gids laden…</p></main>
@@ -163,8 +163,10 @@ function render(){
     h+=`<details class="later"${laterOpen?" open":""}><summary>Later deze week: ${later.length} favorieten</summary><div class='card'>`+later.slice(0,30).map(e=>rij(e,true,true)).join("")+"</div></details>";
   }
   if(zoekt){
-    const r=D.events.filter(e=>e.dag==dag&&past(e));
-    h+=`<h2>${r.length} resultaten</h2>`+(r.length?"<div class='card'>"+r.slice(0,300).map(e=>rij(e,true)).join("")+"</div>":"<p class='leeg'>Niets gevonden op deze dag.</p>");
+    // zoeken op tekst gaat over alle dagen; een filter alleen blijft bij de gekozen dag
+    const r=D.events.filter(e=>(zoek||e.dag==dag)&&past(e));
+    const kop=`${r.length} ${r.length==1?"resultaat":"resultaten"}${zoek?" in alle dagen":""}`+(r.length>300?" (eerste 300 getoond)":"");
+    h+=`<h2>${kop}</h2>`+(r.length?"<div class='card'>"+r.slice(0,300).map(e=>rij(e,true,!!zoek)).join("")+"</div>":`<p class='leeg'>Niets gevonden${zoek?"":" op deze dag"}.</p>`);
   }else{
     let kaarten="";
     for(const z of D.zenders){
@@ -233,7 +235,7 @@ document.addEventListener("click",ev=>{
   if(ev.target===$("dlg"))$("dlg").close();
 });
 $("zoek").addEventListener("input",ev=>{zoek=ev.target.value.trim().toLowerCase();render()});
-const VERSIE="9";
+const VERSIE="10";
 let geladen=0;
 function laad(){
   return fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
