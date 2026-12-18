@@ -9,6 +9,7 @@ Alles wat persoonlijk is staat in `profiel.json`:
 
 - `zenders`: namen zoals Ziggo ze noemt, in de volgorde waarin ze op de pagina komen.
 - `favorieten`: (delen van) programmatitels die je wilt volgen.
+- `clubs`: clubnamen; alleen wedstrijden en samenvattingen (titel of afleveringsnaam), geen praatprogramma's.
 - `trefwoorden`: woorden die in titel, omschrijving, genre of cast mogen voorkomen.
 - `niet_tonen`: (delen van) titels die je nooit wilt zien.
 - `genres`: genres die als "voor jou" gemarkeerd worden (deel van de genrenaam volstaat).
