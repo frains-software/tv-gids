@@ -206,11 +206,10 @@ def ai_selectie(events, zenders, profiel, dagen):
         "required": ["keuzes"], "additionalProperties": False,
     }
     client = anthropic.Anthropic()
-    with client.beta.messages.stream(
-        model="claude-opus-5-5",
+    with client.messages.stream(
+        model="claude-haiku-5-5",
         max_tokens=16000,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
+        thinking={"type": "adaptive"},
         output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
         messages=[{"role": "user", "content": opdracht}],
     ) as stream:
