@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Bouwt site/data.json: schema (Ziggo GO) + TMDB-verrijking + AI-selectie."""
+import json
+import os
+import sys
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent.parent
+TZ = ZoneInfo("Europe/Amsterdam")
+DAGEN = 2
+DAGSTART_UUR = 6  # een tv-dag loopt van 06:00 tot 06:00
+ZIGGO = "https://spark-prod-nl.gnp.cloud.ziggogo.tv/eng/web"
+SEGMENT = "https://static.spark.ziggogo.tv/eng/web/epg-service-lite/nl/nl/events/segments/{}"
+TMDB = "https://api.themoviedb.org/3"
+TMDB_MAX = 250
+SERIE_GENRES = ("serie", "soap", "sitcom", "drama", "misdaad", "komedie", "thriller", "science", "fantasy", "actie", "avontuur")
+
+
+def get_json(url, tries=3):
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "tv-gids/1.0"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except Exception as e:  # netwerk- of JSON-fout: opnieuw proberen
+            if i == tries - 1:
+                print(f"  mislukt: {url[:90]} ({e})", file=sys.stderr)
+    return None
+
+
+def haal_schema(profiel, start, eind):
+    kanalen = get_json(f"{ZIGGO}/linear-service/v2/channels?cityId=65535&language=nl&productClass=Orion-DASH")
+    if not kanalen:
+        sys.exit("Ziggo-zenderlijst niet bereikbaar")
+    ids_per_naam = {}
+    for k in kanalen:
+        ids_per_naam.setdefault(k["name"], []).append(k["id"])
+
+    # segmenten van 6 uur (UTC) die het venster overlappen
+    t = start.astimezone(timezone.utc)
+    t = t.replace(hour=t.hour - t.hour % 6, minute=0, second=0, microsecond=0)
+    urls = []
+    while t < eind:
+        urls.append(SEGMENT.format(t.strftime("%Y%m%d%H%M%S")))
+        t += timedelta(hours=6)
+    per_kanaal = {}
+    with ThreadPoolExecutor(4) as ex:
+        for seg in ex.map(get_json, urls):
+            for entry in (seg or {}).get("entries", []):
+                d = per_kanaal.setdefault(entry["channelId"], {})
+                for ev in entry.get("events", []):
+                    d[ev["id"]] = ev
+    if not per_kanaal:
+        sys.exit("Geen schema ontvangen van Ziggo")
+
+    zenders, events = [], []
+    for naam in profiel["zenders"]:
+        ids = ids_per_naam.get(naam, [])
+        if not ids:
+            print(f"  zender onbekend bij Ziggo: {naam}", file=sys.stderr)
+            continue
+        cid = max(ids, key=lambda i: len(per_kanaal.get(i, {})))
+        zenders.append({"id": cid, "naam": naam.split(" / ")[0]})
+        for ev in per_kanaal.get(cid, {}).values():
+            if ev["endTime"] > start.timestamp() and ev["startTime"] < eind.timestamp():
+                events.append({"id": ev["id"], "z": cid, "s": ev["startTime"], "e": ev["endTime"], "t": ev.get("title", "")})
+    return zenders, events
+
+
+def verrijk_details(events):
+    def een(ev):
+        d = get_json(f"{ZIGGO}/linear-service/v2/replayEvent/{ev['id']}?returnLinearContent=true&forceLinearResponse=true&language=nl", tries=2) or {}
+        g = d.get("genres") or []
+        ev.update({
+            "sub": d.get("episodeName") or "",
+            "d": d.get("longDescription") or d.get("shortDescription") or "",
+            "g": g,
+            "cast": (d.get("actors") or [])[:6],
+            "jaar": d.get("productionDate") or "",
+            "live": bool(d.get("isLive")),
+            "film": "Film" in g,
+            "serie": "Film" not in g and bool(d.get("seriesId")) and any(s in x.lower() for x in g for s in SERIE_GENRES),
+        })
+        sn, en = d.get("seasonNumber"), d.get("episodeNumber")
+        if isinstance(sn, int) and isinstance(en, int) and sn < 100 and en < 1000:
+            ev["afl"] = f"S{sn} A{en}"
+    with ThreadPoolExecutor(12) as ex:
+        list(ex.map(een, events))
+
+
+def markeer_profiel(events, profiel):
+    fav = [f.lower() for f in profiel.get("favorieten", []) if f.strip()]
+    tref = [t.lower() for t in profiel.get("trefwoorden", []) if t.strip()]
+    weg = [n.lower() for n in profiel.get("niet_tonen", []) if n.strip()]
+    for ev in events:
+        titel = ev["t"].lower()
+        tekst = " ".join([titel, ev.get("sub", ""), ev.get("d", ""), " ".join(ev.get("g", [])), " ".join(ev.get("cast", []))]).lower()
+        m = [f"favoriet: {f}" for f in fav if f in titel] + [f"trefwoord: {t}" for t in tref if t in tekst]
+        if m:
+            ev["match"] = m
+        if any(n in titel for n in weg):
+            ev["verborgen"] = True
+
+
+def verrijk_tmdb(events, profiel, key):
+    diensten = {d.lower() for d in profiel.get("streamingdiensten", [])}
+    auth = {"Authorization": f"Bearer {key}"} if len(key) > 40 else None
+
+    def tmdb(pad, **q):
+        if not auth:
+            q["api_key"] = key
+        req = urllib.request.Request(f"{TMDB}{pad}?{urllib.parse.urlencode(q)}", headers=auth or {})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.load(r)
+        except Exception as e:
+            print(f"  TMDB mislukt {pad}: {e}", file=sys.stderr)
+            return None
+
+    werk = {}
+    for ev in sorted(events, key=lambda e: (not e.get("match"), not e.get("film"))):
+        if ev.get("film") or ev.get("serie"):
+            werk.setdefault(("movie" if ev.get("film") else "tv", ev["t"], ev.get("jaar", "") if ev.get("film") else ""), []).append(ev)
+    taken = list(werk.items())[:TMDB_MAX]
+
+    def een(item):
+        (soort, titel, jaar), evs = item
+        q = {"query": titel, "language": "nl-NL"}
+        if jaar:
+            q["year"] = jaar
+        res = (tmdb(f"/search/{soort}", **q) or {}).get("results") or []
+        if not res:
+            return
+        hit = res[0]
+        info = {"soort": soort, "id": hit["id"], "cijfer": round(hit.get("vote_average") or 0, 1), "stemmen": hit.get("vote_count") or 0}
+        if hit.get("poster_path"):
+            info["poster"] = "https://image.tmdb.org/t/p/w185" + hit["poster_path"]
+        nl = ((tmdb(f"/{soort}/{hit['id']}/watch/providers") or {}).get("results") or {}).get("NL") or {}
+        alle = [p["provider_name"] for p in nl.get("flatrate", [])]
+        info["stream"] = [p for p in alle if any(d in p.lower() or p.lower() in d for d in diensten)]
+        if nl.get("link"):
+            info["link"] = nl["link"]
+        for ev in evs:
+            ev["tmdb"] = info
+    with ThreadPoolExecutor(6) as ex:
+        list(ex.map(een, taken))
+    print(f"TMDB: {sum(1 for e in events if e.get('tmdb'))} uitzendingen verrijkt")
+
+
+def ai_selectie(events, zenders, profiel, dagen):
+    """Vraagt Claude om per dag een persoonlijke top 5. Geeft {dag: [..]} terug."""
+    import anthropic
+
+    naam = {z["id"]: z["naam"] for z in zenders}
+    kandidaten, index = [], {}
+    for dag in dagen:
+        avond = [e for e in events if e["dag"] == dag and not e.get("verborgen")
+                 and e["e"] - e["s"] >= 20 * 60
+                 and 17 <= datetime.fromtimestamp(e["s"], TZ).hour <= 23]
+        for e in avond:
+            n = len(index)
+            index[n] = e
+            kandidaten.append({
+                "nr": n, "dag": dag, "tijd": datetime.fromtimestamp(e["s"], TZ).strftime("%H:%M"),
+                "zender": naam[e["z"]], "titel": e["t"], "aflevering": e.get("sub", ""),
+                "genres": e.get("g", []), "omschrijving": e.get("d", "")[:220],
+                "jaar": e.get("jaar", ""), "cijfer": (e.get("tmdb") or {}).get("cijfer"),
+                "profielmatch": e.get("match", []),
+            })
+    if not kandidaten:
+        return {}
+    opdracht = (
+        "Je stelt een persoonlijke tv-selectie samen voor één kijker in Nederland. Hieronder staan het "
+        "profiel van de kijker en alle uitzendingen van de komende avonden op de zenders die de kijker "
+        "heeft. Kies per dag de vijf uitzendingen die deze kijker het liefst zou zien, de beste eerst. "
+        "Weeg de smaakomschrijving en favorieten zwaar, vermijd herhalingen van hetzelfde programma "
+        "binnen één dag, en kies geen dagelijkse vaste prik (journaal, weer) tenzij het profiel daarom "
+        "vraagt. Geef bij elke keuze één korte Nederlandse zin waarom dit bij deze kijker past; die zin "
+        "komt letterlijk op de pagina te staan.\n\n"
+        f"Profiel:\n{json.dumps({k: profiel.get(k) for k in ('smaak', 'favorieten', 'trefwoorden', 'niet_tonen')}, ensure_ascii=False)}\n\n"
+        f"Uitzendingen:\n{json.dumps(kandidaten, ensure_ascii=False)}"
+    )
+    schema = {
+        "type": "object",
+        "properties": {"keuzes": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"nr": {"type": "integer"}, "waarom": {"type": "string"}},
+            "required": ["nr", "waarom"], "additionalProperties": False}}},
+        "required": ["keuzes"], "additionalProperties": False,
+    }
+    client = anthropic.Anthropic()
+    with client.beta.messages.stream(
+        model="claude-opus-5-5",
+        max_tokens=16000,
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
+        messages=[{"role": "user", "content": opdracht}],
+    ) as stream:
+        antwoord = stream.get_final_message()
+    if antwoord.stop_reason != "end_turn":
+        print(f"  AI-selectie gestopt met {antwoord.stop_reason}", file=sys.stderr)
+        return {}
+    tekst = next(b.text for b in antwoord.content if b.type == "text")
+    top = {}
+    for k in json.loads(tekst)["keuzes"]:
+        ev = index.get(k["nr"])
+        if ev and len(top.setdefault(ev["dag"], [])) < 5:
+            top[ev["dag"]].append({"id": ev["id"], "waarom": k["waarom"]})
+    return top
+
+
+def main():
+    profiel = json.loads((ROOT / "profiel.json").read_text(encoding="utf-8"))
+    nu = datetime.now(TZ)
+    start = nu.replace(hour=DAGSTART_UUR, minute=0, second=0, microsecond=0)
+    if nu.hour < DAGSTART_UUR:
+        start -= timedelta(days=1)
+    eind = start + timedelta(days=DAGEN)
+
+    zenders, events = haal_schema(profiel, start, eind)
+    print(f"Schema: {len(events)} uitzendingen op {len(zenders)} zenders")
+    verrijk_details(events)
+    for ev in events:
+        ev["dag"] = (datetime.fromtimestamp(ev["s"], TZ) - timedelta(hours=DAGSTART_UUR)).strftime("%Y-%m-%d")
+    dagen = [(start + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(DAGEN)]
+    events = [e for e in events if e["dag"] in dagen]
+    markeer_profiel(events, profiel)
+
+    if os.environ.get("TMDB_API_KEY"):
+        verrijk_tmdb(events, profiel, os.environ["TMDB_API_KEY"])
+    else:
+        print("TMDB_API_KEY ontbreekt: geen posters, cijfers en streaming-koppeling")
+
+    top = {}
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        try:
+            top = ai_selectie(events, zenders, profiel, dagen)
+            print(f"AI-selectie: {sum(len(v) for v in top.values())} keuzes")
+        except Exception as e:  # de gids moet ook zonder AI verschijnen
+            print(f"AI-selectie mislukt: {e}", file=sys.stderr)
+    else:
+        print("ANTHROPIC_API_KEY ontbreekt: geen AI-selectie")
+
+    events.sort(key=lambda e: (e["s"], e["z"]))
+    data = {"gemaakt": int(nu.timestamp()), "dagen": dagen, "zenders": zenders, "events": events, "top": top,
+            "tmdb": bool(os.environ.get("TMDB_API_KEY"))}
+    (ROOT / "site" / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Klaar: {len(events)} uitzendingen geschreven")
+
+
+if __name__ == "__main__":
+    main()
