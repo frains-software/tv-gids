@@ -67,6 +67,11 @@ def haal_schema(profiel, start, eind):
             print(f"  zender onbekend bij Ziggo: {naam}", file=sys.stderr)
             continue
         cid = max(ids, key=lambda i: len(per_kanaal.get(i, {})))
+        if not per_kanaal.get(cid):
+            # sommige zenders (ESPN 2-4) hebben alleen gegevens onder hun UHD-variant
+            uhd = ids_per_naam.get(f"{naam} UHD", [])
+            if uhd and per_kanaal.get(uhd[0]):
+                cid = uhd[0]
         zenders.append({"id": cid, "naam": naam.split(" / ")[0]})
         for ev in per_kanaal.get(cid, {}).values():
             if ev["endTime"] > start.timestamp() and ev["startTime"] < eind.timestamp():
