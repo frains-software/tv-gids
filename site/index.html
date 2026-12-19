@@ -63,6 +63,10 @@ dialog p{margin:10px 0}
 .sluit{margin-top:8px}
 footer{max-width:1300px;margin:auto;padding:0 16px 30px;color:var(--mute);font-size:12px}
 a{color:var(--acc)}
+#eigen{max-width:1300px;margin:0 auto 18px;padding:0 16px}
+#eigen:empty{display:none}
+#eigen .card{padding:12px}
+#eigen p{margin:0 0 10px}
 #zenders{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:8px max(16px,calc((100% - 1268px)/2));scrollbar-width:thin}
 #zenders:empty{display:none}
 #zenders .chip{flex:none;font-size:13px;padding:3px 10px}
@@ -92,6 +96,7 @@ select{flex:none;max-width:45%}
 </div></header>
 <nav id="zenders" aria-label="Ga naar zender"></nav>
 <main id="main"><p class="leeg">Gids laden…</p></main>
+<section id="eigen"></section>
 <footer id="voet"></footer>
 <dialog id="dlg"></dialog>
 <script>
@@ -188,7 +193,23 @@ function render(){
   const kaarten=[...document.querySelectorAll(".card[data-z]")];
   $("zenders").innerHTML=kaarten.map(k=>`<button class="chip" data-naar="${esc(k.dataset.z)}">${esc(D.z[k.dataset.z])}</button>`).join("");
   document.documentElement.style.setProperty("--kop",($("zenders").offsetHeight+10)+"px");
+  toonEigen();
   toon();
+}
+// favorieten die alleen op dit toestel staan, met een knop om ze te kopiëren
+function eigenTitels(){
+  const mooi={};for(const e of D.events)mooi[e.t.toLowerCase()]=e.t;
+  return [...eigen].map(t=>mooi[t]||t).sort((a,b)=>a.localeCompare(b,"nl"));
+}
+function toonEigen(){
+  const l=eigenTitels();
+  $("eigen").innerHTML=l.length?`<h2>Favorieten op dit toestel</h2><div class="card"><p>${l.map(esc).join(", ")}</p><button class="chip" id="kopieer">Kopieer lijst</button> <span class="meta" id="kopieerMelding"></span></div>`:"";
+}
+async function kopieer(){
+  const tekst=eigenTitels().join("\n");let ok=false;
+  try{await navigator.clipboard.writeText(tekst);ok=true}catch(e){}
+  if(!ok){const t=document.createElement("textarea");t.value=tekst;t.setAttribute("readonly","");t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();t.setSelectionRange(0,tekst.length);try{ok=document.execCommand("copy")}catch(e){}t.remove()}
+  $("kopieerMelding").textContent=ok?"Gekopieerd. Plak de lijst in je bericht aan Claude.":"Kopiëren lukte niet; houd de lijst ingedrukt om hem te selecteren.";
 }
 // op een telefoon is er één zender tegelijk in beeld; vegen of de pijltjes wisselen
 const smal=matchMedia("(max-width:700px)");
@@ -238,6 +259,7 @@ function detail(e){
   $("dlg").innerHTML=h;$("dlg").showModal();
 }
 document.addEventListener("click",ev=>{
+  if(ev.target.closest("#kopieer")){kopieer();return}
   const st=ev.target.closest("#ster");
   if(st){const t=st.dataset.titel;eigen.has(t)?eigen.delete(t):eigen.add(t);bewaarEigen();
     st.setAttribute("aria-pressed",eigen.has(t));st.textContent=eigen.has(t)?"★ Favoriet":"☆ Zet als favoriet";render();return}
@@ -251,7 +273,7 @@ document.addEventListener("click",ev=>{
   if(ev.target===$("dlg"))$("dlg").close();
 });
 $("zoek").addEventListener("input",ev=>{zoek=ev.target.value.trim().toLowerCase();render()});
-const VERSIE="14";
+const VERSIE="15";
 let geladen=0;
 function laad(){
   return fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
