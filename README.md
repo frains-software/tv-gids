@@ -12,6 +12,7 @@ Alles wat persoonlijk is staat in `profiel.json`:
 - `clubs`: clubnamen; alleen wedstrijden en samenvattingen (titel of afleveringsnaam), geen praatprogramma's.
 - `trefwoorden`: woorden die in titel, omschrijving, genre of cast mogen voorkomen.
 - `niet_tonen`: (delen van) titels die je nooit wilt zien.
+- Naast favorieten en clubs telt alleen "lijkt op" mee: een programma buiten de sport met minstens dezelfde genrecombinatie als een favoriet van die week.
 - `competities`: competities van je clubs; alleen live wedstrijden tellen als "voor jou".
 - `genres`: genres die op je favorieten lijken en als "voor jou" gemarkeerd worden. Houd dit smal.
 - `genres_niet_tonen`: genres die helemaal verborgen worden.

@@ -102,6 +102,7 @@ const DELEN=[["Ochtend",6,12],["Middag",12,18],["Avond",18,24],["Nacht",24,30]];
 const FILTERS=["Alles","Voor jou","Films","Sport","Live"];
 let laterOpen=false,herh=false;
 try{herh=localStorage.getItem("herh")=="1"}catch(e){}
+const isFav=e=>(e.match||[]).some(m=>m.startsWith("favoriet")||m.startsWith("club"));
 const zicht=e=>!e.verborgen&&(herh||!e.herh);
 let D,dag,deel,filter="Alles",zoek="";
 const $=id=>document.getElementById(id);
@@ -125,7 +126,7 @@ function past(e){
 }
 function tags(e){
   let h="";
-  if(e.match)h+=`<span class="tag">${e.match.some(m=>!m.startsWith("genre:"))?"★ favoriet":"voor jou"}</span>`;
+  if(e.match)h+=`<span class="tag">${isFav(e)?"★ favoriet":"lijkt op favoriet"}</span>`;
   if(e.live)h+='<span class="tag">live</span>';
   if(e.herh)h+='<span class="tag grijs">herhaling</span>';
   if(e.film)h+='<span class="tag">film</span>';
@@ -158,7 +159,7 @@ function render(){
   if(top.length&&!zoekt){
     h+="<h2>Tips voor jou</h2><div class='grid'>"+top.map(({t,e})=>`<div class="card"><button class="tip" data-id="${esc(e.id)}">${e.tmdb&&e.tmdb.poster?`<img src="${esc(e.tmdb.poster)}" alt="">`:""}<span><span class="t"><b>${esc(e.t)}</b></span>${tags(e)}<br><span class="meta">${tijd(e.s)} · ${esc(D.z[e.z])}</span><div class="w">${esc(t.waarom)}</div></span></button></div>`).join("")+"</div>";
   }
-  const sterk=e=>e.match.some(m=>!m.startsWith("genre:"));
+  const sterk=isFav;
   const jouw=vandaag.filter(e=>e.match&&sterk(e)&&zicht(e)&&e.e>nu());
   if(jouw.length&&!zoekt){
     h+="<h2>Je favorieten</h2><div class='card'>"+jouw.slice(0,8).map(e=>rij(e,true)).join("")+"</div>";
@@ -240,7 +241,7 @@ document.addEventListener("click",ev=>{
   if(ev.target===$("dlg"))$("dlg").close();
 });
 $("zoek").addEventListener("input",ev=>{zoek=ev.target.value.trim().toLowerCase();render()});
-const VERSIE="11";
+const VERSIE="12";
 let geladen=0;
 function laad(){
   return fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{

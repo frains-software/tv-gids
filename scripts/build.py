@@ -101,6 +101,28 @@ def verrijk_details(events):
         list(ex.map(een, events))
 
 
+def markeer_lijkt_op(events):
+    """Markeer programma's die heel dicht bij een favoriet zitten.
+
+    Dicht bij = buiten de sport, en minstens dezelfde combinatie van twee of meer genres
+    als een favoriet uit deze week (Heel Holland Bakt = culinair + spelshow).
+    """
+    sigs = {}
+    for ev in events:
+        if any(m.startswith("favoriet") for m in ev.get("match", [])):
+            g = frozenset(x.lower() for x in ev.get("g", []))
+            if len(g) >= 2 and "sport" not in g:
+                sigs.setdefault(g, ev["t"])
+    for ev in events:
+        if ev.get("match") or ev.get("live"):
+            continue
+        g = {x.lower() for x in ev.get("g", [])}
+        for sig, naam in sigs.items():
+            if sig <= g:
+                ev["match"] = [f"lijkt op: {naam}"]
+                break
+
+
 def markeer_herhalingen(events, jaar_nu):
     """Ziggo zegt niet wat een herhaling is; dit leidt het af.
 
@@ -133,8 +155,9 @@ def markeer_profiel(events, profiel):
         tekst = " ".join([titel, ev.get("sub", ""), ev.get("d", ""), " ".join(ev.get("g", [])), " ".join(ev.get("cast", []))]).lower()
         genres = [g.lower() for g in ev.get("g", [])]
         m = [f"favoriet: {f}" for f in fav if f in titel] + [f"trefwoord: {t}" for t in tref if t in tekst]
-        if not any("talkshow" in x for x in genres):  # alleen wedstrijden en samenvattingen
-            kop = f"{titel} {ev.get('sub', '').lower()}"
+        kop = f"{titel} {ev.get('sub', '').lower()}"
+        if (not any("talkshow" in x for x in genres) and " - " in kop  # alleen wedstrijden en samenvattingen
+                and not any(w in kop for w in ("vrouwen", "women", "beschouwing"))):
             m += [f"club: {c}" for c in clubs if c in kop]
             if ev.get("live"):  # competities van je clubs: alleen live wedstrijden
                 m += [f"genre: {c}" for c in comps if c in titel]
@@ -275,6 +298,7 @@ def main():
     events = [e for e in events if e["dag"] in dagen]
     markeer_herhalingen(events, nu.year)
     markeer_profiel(events, profiel)
+    markeer_lijkt_op(events)
 
     if os.environ.get("TMDB_API_KEY"):
         verrijk_tmdb(events, profiel, os.environ["TMDB_API_KEY"])
