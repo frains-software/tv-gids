@@ -126,20 +126,27 @@ def markeer_lijkt_op(events):
 def markeer_herhalingen(events, jaar_nu):
     """Ziggo zegt niet wat een herhaling is; dit leidt het af.
 
-    Herhaling = dezelfde aflevering of film kwam eerder in het venster al voorbij,
-    of het is een aflevering uit een productiejaar van minstens drie jaar terug.
-    Live-uitzendingen en programma's zonder afleveringscode (nieuws, weer) nooit.
+    Herhaling =
+    - dezelfde aflevering of film kwam eerder in het venster al voorbij (ook als die eerste keer live was);
+    - een aflevering uit een productiejaar van minstens drie jaar terug;
+    - hoogtepunten van een wedstrijd die eerder in het venster al volledig werd uitgezonden.
+    Een live-uitzending zelf en programma's zonder afleveringscode (nieuws, weer) nooit.
     """
-    gezien = set()
+    gezien, wedstrijden = set(), set()
     for ev in sorted(events, key=lambda e: e["s"]):
         crid = ev["id"].split(",imi:")[0]
         m = re.search(r"2F(EP|MV)\d", crid)
-        if not m or ev.get("live"):
-            continue
-        oud = m.group(1) == "EP" and not ev.get("prem") and ev.get("jaar", "").isdigit() and int(ev["jaar"]) <= jaar_nu - 3
-        if crid in gezien or oud:
-            ev["herh"] = True
-        gezien.add(crid)
+        sub = ev.get("sub", "").strip().lower()
+        hoogtepunten = "hoogtepunten" in ev["t"].lower() or "highlights" in ev["t"].lower()
+        is_wedstrijd = " - " in sub and "sport" in (g.lower() for g in ev.get("g", []))
+        if not ev.get("live") and m:
+            oud = m.group(1) == "EP" and not ev.get("prem") and ev.get("jaar", "").isdigit() and int(ev["jaar"]) <= jaar_nu - 3
+            if crid in gezien or oud or (hoogtepunten and sub in wedstrijden):
+                ev["herh"] = True
+        if m:
+            gezien.add(crid)
+        if is_wedstrijd and not hoogtepunten:
+            wedstrijden.add(sub)
 
 
 def markeer_profiel(events, profiel):
