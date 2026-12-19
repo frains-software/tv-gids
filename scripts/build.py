@@ -214,13 +214,18 @@ def verrijk_tmdb(events, profiel, key):
 
 
 def ai_selectie(events, zenders, profiel, dagen):
-    """Vraagt Claude om per dag een persoonlijke top 5. Geeft {dag: [..]} terug."""
+    """Vraagt Claude per dag om hooguit drie tips die heel dicht bij de favorieten liggen.
+
+    Favorieten en clubwedstrijden staan al op de pagina; de tips vullen alleen aan.
+    Geeft {dag: [..]} terug.
+    """
     import anthropic
 
     naam = {z["id"]: z["naam"] for z in zenders}
     kandidaten, index = [], {}
     for dag in dagen:
         avond = [e for e in events if e["dag"] == dag and not e.get("verborgen") and not e.get("herh")
+                 and not any(m.startswith(("favoriet", "club")) for m in e.get("match", []))
                  and e["e"] - e["s"] >= 20 * 60
                  and 17 <= datetime.fromtimestamp(e["s"], TZ).hour <= 23]
         for e in avond:
@@ -236,14 +241,15 @@ def ai_selectie(events, zenders, profiel, dagen):
     if not kandidaten:
         return {}
     opdracht = (
-        "Je stelt een persoonlijke tv-selectie samen voor één kijker in Nederland. Hieronder staan het "
-        "profiel van de kijker en alle uitzendingen van de komende avonden op de zenders die de kijker "
-        "heeft. Kies per dag de vijf uitzendingen die deze kijker het liefst zou zien, de beste eerst. "
-        "Weeg de smaakomschrijving en favorieten zwaar, vermijd herhalingen van hetzelfde programma "
-        "binnen één dag, en kies geen dagelijkse vaste prik (journaal, weer) tenzij het profiel daarom "
-        "vraagt. Geef bij elke keuze één korte Nederlandse zin waarom dit bij deze kijker past; die zin "
-        "komt letterlijk op de pagina te staan.\n\n"
-        f"Profiel:\n{json.dumps({k: profiel.get(k) for k in ('smaak', 'favorieten', 'clubs', 'trefwoorden', 'genres', 'niet_tonen', 'genres_niet_tonen')}, ensure_ascii=False)}\n\n"
+        "Je geeft tv-tips aan één kijker in Nederland. De kijker heeft een korte lijst favoriete "
+        "programma's en clubs; die staan al apart in de gids en zitten daarom niet in de lijst hieronder. "
+        "Zoek per dag hooguit drie uitzendingen die heel dicht bij een van die favorieten liggen: "
+        "hetzelfde soort programma, dezelfde opzet of dezelfde makers of presentatoren. Een programma "
+        "dat alleen in een algemeen genre overeenkomt (zomaar een quiz, zomaar een documentaire, "
+        "zomaar een sportwedstrijd) is niet goed genoeg. Liever nul tips dan een tip die er net naast "
+        "zit. Kies geen journaal, weer of praatprogramma's. Geef bij elke keuze één korte Nederlandse "
+        "zin die de favoriet noemt waar het op lijkt; die zin komt letterlijk op de pagina te staan.\n\n"
+        f"Profiel:\n{json.dumps({k: profiel.get(k) for k in ('favorieten', 'clubs', 'smaak', 'niet_tonen')}, ensure_ascii=False)}\n\n"
         f"Uitzendingen:\n{json.dumps(kandidaten, ensure_ascii=False)}"
     )
     schema = {
@@ -270,7 +276,7 @@ def ai_selectie(events, zenders, profiel, dagen):
     top = {}
     for k in json.loads(tekst)["keuzes"]:
         ev = index.get(k["nr"])
-        if ev and len(top.setdefault(ev["dag"], [])) < 5:
+        if ev and len(top.setdefault(ev["dag"], [])) < 3:
             top[ev["dag"]].append({"id": ev["id"], "waarom": k["waarom"]})
     return top
 

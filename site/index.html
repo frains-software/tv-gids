@@ -53,9 +53,6 @@ details.later .card{margin-top:6px}
 .tag{display:inline-block;font-size:11px;border-radius:4px;padding:0 5px;margin-left:4px;background:var(--acc-bg);color:var(--acc);font-weight:600;vertical-align:1px}
 .tag.grijs{background:none;border:1px solid var(--line);color:var(--mute)}
 .tag.str{background:none;border:1px solid var(--ok);color:var(--ok)}
-.tip{padding:12px;display:flex;gap:12px;cursor:pointer;text-align:left;width:100%;border:0;background:none}
-.tip img{width:62px;border-radius:6px;flex:none;align-self:flex-start}
-.tip .w{color:var(--mute);font-size:13px;margin-top:3px}
 .meta{color:var(--mute);font-size:13px}
 .leeg{color:var(--mute);padding:10px 0}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:560px;width:calc(100% - 24px);padding:18px}
@@ -126,7 +123,9 @@ function past(e){
 }
 function tags(e){
   let h="";
-  if(e.match)h+=`<span class="tag">${isFav(e)?"★ favoriet":"lijkt op favoriet"}</span>`;
+  if(isFav(e))h+='<span class="tag">★ favoriet</span>';
+  else if(D.tips&&D.tips[e.id])h+='<span class="tag">tip</span>';
+  else if(e.match)h+='<span class="tag">lijkt op favoriet</span>';
   if(e.live)h+='<span class="tag">live</span>';
   if(e.herh)h+='<span class="tag grijs">herhaling</span>';
   if(e.film)h+='<span class="tag">film</span>';
@@ -156,13 +155,12 @@ function render(){
   const zoekt=zoek||filter!="Alles";
   let h="";
   const top=(D.top[dag]||[]).map(t=>({t,e:D.byId[t.id]})).filter(x=>x.e&&zicht(x.e)&&x.e.e>nu());
-  if(top.length&&!zoekt){
-    h+="<h2>Tips voor jou</h2><div class='grid'>"+top.map(({t,e})=>`<div class="card"><button class="tip" data-id="${esc(e.id)}">${e.tmdb&&e.tmdb.poster?`<img src="${esc(e.tmdb.poster)}" alt="">`:""}<span><span class="t"><b>${esc(e.t)}</b></span>${tags(e)}<br><span class="meta">${tijd(e.s)} · ${esc(D.z[e.z])}</span><div class="w">${esc(t.waarom)}</div></span></button></div>`).join("")+"</div>";
-  }
   const sterk=isFav;
-  const jouw=vandaag.filter(e=>e.match&&sterk(e)&&zicht(e)&&e.e>nu());
+  // favorieten en tips samen in één compacte lijst; de toelichting van een tip staat in het detailvenster
+  const tipIds=new Set(top.map(x=>x.e.id));
+  const jouw=vandaag.filter(e=>((e.match&&sterk(e))||tipIds.has(e.id))&&zicht(e)&&e.e>nu()).sort((a,b)=>a.s-b.s);
   if(jouw.length&&!zoekt){
-    h+="<h2>Je favorieten</h2><div class='card'>"+jouw.slice(0,8).map(e=>rij(e,true)).join("")+"</div>";
+    h+="<h2>Voor jou vandaag</h2><div class='card'>"+jouw.slice(0,8).map(e=>rij(e,true)).join("")+"</div>";
   }
   const later=D.events.filter(e=>e.dag>dag&&e.match&&sterk(e)&&zicht(e));
   if(later.length&&!zoekt&&dag==tvDag()){
@@ -222,7 +220,8 @@ function detail(e){
   const t=e.tmdb||{};
   const regels=[`${tijd(e.s)}–${tijd(e.e)} · ${esc(D.z[e.z])}`,[e.sub,e.afl,e.jaar].filter(Boolean).map(esc).join(" · "),(e.g||[]).map(esc).join(", ")].filter(Boolean);
   let h=(t.poster?`<img src="${esc(t.poster)}" alt="">`:"")+`<h3>${esc(e.t)}</h3><div class="meta">${regels.join("<br>")}</div>`;
-  if(e.match)h+=`<p><span class="tag">voor jou</span> ${esc(e.match.join(", "))}</p>`;
+  if(D.tips&&D.tips[e.id])h+=`<p><span class="tag">tip</span> ${esc(D.tips[e.id])}</p>`;
+  else if(e.match)h+=`<p><span class="tag">${isFav(e)?"★ favoriet":"lijkt op favoriet"}</span> ${esc(e.match.map(m=>m.replace(/^[^:]+: /,"")).join(", "))}</p>`;
   if(e.d)h+=`<p>${esc(e.d)}</p>`;
   if(e.cast&&e.cast.length)h+=`<p class="meta">Met ${esc(e.cast.join(", "))}</p>`;
   if(t.cijfer&&t.stemmen>=50)h+=`<p class="meta">Waardering ${t.cijfer.toFixed(1)} (${t.stemmen} stemmen, TMDB)</p>`;
@@ -241,7 +240,7 @@ document.addEventListener("click",ev=>{
   if(ev.target===$("dlg"))$("dlg").close();
 });
 $("zoek").addEventListener("input",ev=>{zoek=ev.target.value.trim().toLowerCase();render()});
-const VERSIE="12";
+const VERSIE="13";
 let geladen=0;
 function laad(){
   return fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
@@ -249,6 +248,7 @@ function laad(){
     if(d.pagina&&d.pagina!=VERSIE&&new URLSearchParams(location.search).get("v")!=d.pagina){location.replace(location.pathname+"?v="+d.pagina);return}
     const eerste=!D;geladen=Date.now();
     D=d;D.z=Object.fromEntries(d.zenders.map(z=>[z.id,z.naam]));D.byId=Object.fromEntries(d.events.map(e=>[e.id,e]));
+    D.tips=Object.fromEntries(Object.values(d.top||{}).flat().map(t=>[t.id,t.waarom]));
     if(eerste||!d.dagen.includes(dag)){
       dag=d.dagen.includes(tvDag())?tvDag():d.dagen[0];
       const u=uur(nu());deel=(DELEN.find(x=>u>=x[1]&&u<x[2])||DELEN[2])[0];
