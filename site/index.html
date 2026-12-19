@@ -99,7 +99,12 @@ const DELEN=[["Ochtend",6,12],["Middag",12,18],["Avond",18,24],["Nacht",24,30]];
 const FILTERS=["Alles","Voor jou","Films","Sport","Live"];
 let laterOpen=false,herh=false;
 try{herh=localStorage.getItem("herh")=="1"}catch(e){}
-const isFav=e=>(e.match||[]).some(m=>m.startsWith("favoriet")||m.startsWith("club"));
+// favorieten die je zelf in de app aanzet, bewaard op dit toestel (op titel)
+let eigen=new Set();
+try{eigen=new Set(JSON.parse(localStorage.getItem("favs")||"[]"))}catch(e){}
+const bewaarEigen=()=>{try{localStorage.setItem("favs",JSON.stringify([...eigen]))}catch(e){}};
+const profielFav=e=>(e.match||[]).some(m=>m.startsWith("favoriet")||m.startsWith("club"));
+const isFav=e=>profielFav(e)||eigen.has(e.t.toLowerCase());
 const zicht=e=>!e.verborgen&&(herh||!e.herh);
 let D,dag,deel,filter="Alles",zoek="";
 const $=id=>document.getElementById(id);
@@ -114,7 +119,7 @@ const dagKort=s=>new Date(s*1000).toLocaleDateString("nl-NL",{weekday:"long",tim
 const isSport=e=>(e.g||[]).some(g=>/sport|voetbal|wielr|tennis|formule|darts|schaats|golf|hockey|basketbal|motor/i.test(g));
 function past(e){
   if(!zicht(e)||e.e<=nu())return false;
-  if(filter=="Voor jou"&&!e.match)return false;
+  if(filter=="Voor jou"&&!e.match&&!isFav(e))return false;
   if(filter=="Films"&&!e.film)return false;
   if(filter=="Sport"&&!isSport(e))return false;
   if(filter=="Live"&&!e.live)return false;
@@ -158,11 +163,11 @@ function render(){
   const sterk=isFav;
   // favorieten en tips samen in één compacte lijst; de toelichting van een tip staat in het detailvenster
   const tipIds=new Set(top.map(x=>x.e.id));
-  const jouw=vandaag.filter(e=>((e.match&&sterk(e))||tipIds.has(e.id))&&zicht(e)&&e.e>nu()).sort((a,b)=>a.s-b.s);
+  const jouw=vandaag.filter(e=>(sterk(e)||tipIds.has(e.id))&&zicht(e)&&e.e>nu()).sort((a,b)=>a.s-b.s);
   if(jouw.length&&!zoekt){
     h+="<h2>Voor jou vandaag</h2><div class='card'>"+jouw.slice(0,8).map(e=>rij(e,true)).join("")+"</div>";
   }
-  const later=D.events.filter(e=>e.dag>dag&&e.match&&sterk(e)&&zicht(e));
+  const later=D.events.filter(e=>e.dag>dag&&sterk(e)&&zicht(e));
   if(later.length&&!zoekt&&dag==tvDag()){
     h+=`<details class="later"${laterOpen?" open":""}><summary>Later deze week: ${later.length} favorieten</summary><div class='card'>`+later.slice(0,30).map(e=>rij(e,true,true)).join("")+"</div></details>";
   }
@@ -226,10 +231,16 @@ function detail(e){
   if(e.cast&&e.cast.length)h+=`<p class="meta">Met ${esc(e.cast.join(", "))}</p>`;
   if(t.cijfer&&t.stemmen>=50)h+=`<p class="meta">Waardering ${t.cijfer.toFixed(1)} (${t.stemmen} stemmen, TMDB)</p>`;
   if(t.stream&&t.stream.length)h+=`<p>Ook te streamen op ${t.stream.map(s=>`<span class="tag str">${esc(s)}</span>`).join(" ")}${t.link?` · <a href="${esc(t.link)}" target="_blank" rel="noopener">bekijk aanbod</a>`:""}</p>`;
+  const t2=e.t.toLowerCase();
+  if(profielFav(e))h+='<p class="meta">Staat als favoriet in je profiel.</p>';
+  else h+=`<p><button class="chip" id="ster" data-titel="${esc(t2)}" aria-pressed="${eigen.has(t2)}">${eigen.has(t2)?"★ Favoriet":"☆ Zet als favoriet"}</button> <span class="meta">alle uitzendingen van ${esc(e.t)}</span></p>`;
   h+='<form method="dialog"><button class="chip sluit">Sluiten</button></form>';
   $("dlg").innerHTML=h;$("dlg").showModal();
 }
 document.addEventListener("click",ev=>{
+  const st=ev.target.closest("#ster");
+  if(st){const t=st.dataset.titel;eigen.has(t)?eigen.delete(t):eigen.add(t);bewaarEigen();
+    st.setAttribute("aria-pressed",eigen.has(t));st.textContent=eigen.has(t)?"★ Favoriet":"☆ Zet als favoriet";render();return}
   const n=ev.target.closest("[data-naar]");
   if(Date.now()-veeg<400)return;
   const w=ev.target.closest("[data-stap]");if(w){stap(+w.dataset.stap);return}
@@ -240,7 +251,7 @@ document.addEventListener("click",ev=>{
   if(ev.target===$("dlg"))$("dlg").close();
 });
 $("zoek").addEventListener("input",ev=>{zoek=ev.target.value.trim().toLowerCase();render()});
-const VERSIE="13";
+const VERSIE="14";
 let geladen=0;
 function laad(){
   return fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
