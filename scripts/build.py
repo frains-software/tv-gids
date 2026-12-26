@@ -330,7 +330,8 @@ def main():
 
     events.sort(key=lambda e: (e["s"], e["z"]))
     data = {"gemaakt": int(nu.timestamp()), "dagen": dagen, "zenders": zenders, "events": events, "top": top,
-            "tmdb": bool(os.environ.get("TMDB_API_KEY")), "pagina": pagina_versie()}
+            "tmdb": bool(os.environ.get("TMDB_API_KEY")), "pagina": pagina_versie(),
+            "favorieten": [f.lower() for f in profiel.get("favorieten", []) if f.strip()]}
     (ROOT / "site" / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Klaar: {len(events)} uitzendingen geschreven")
 
