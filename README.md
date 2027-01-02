@@ -17,6 +17,7 @@ Alles wat persoonlijk is staat in `profiel.json`:
 - `genres`: genres die op je favorieten lijken en als "voor jou" gemarkeerd worden. Houd dit smal.
 - `genres_niet_tonen`: genres die helemaal verborgen worden.
 - `streamingdiensten`: diensten waarvoor "ook te streamen" wordt getoond.
+- `ai_tips`: `true` om de dagelijkse AI-tips aan te zetten (kost API-tegoed), `false` om ze over te slaan.
 - `smaak`: vrije tekst waarop de AI-selectie zich baseert.
 
 Na een wijziging op `main` wordt de pagina vanzelf opnieuw gebouwd.

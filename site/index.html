@@ -275,7 +275,7 @@ document.addEventListener("click",ev=>{
   if(ev.target===$("dlg"))$("dlg").close();
 });
 $("zoek").addEventListener("input",ev=>{zoek=ev.target.value.trim().toLowerCase();render()});
-const VERSIE="17";
+const VERSIE="18";
 let geladen=0;
 function laad(){
   return fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
@@ -291,7 +291,7 @@ function laad(){
     D.tips=Object.fromEntries(Object.values(d.top||{}).flat().map(t=>[t.id,t.waarom]));
     if(eerste||!d.dagen.includes(dag)){
       dag=d.dagen.includes(tvDag())?tvDag():d.dagen[0];
-      const u=uur(nu());deel=(DELEN.find(x=>u>=x[1]&&u<x[2])||DELEN[2])[0];
+      deel="Rest van de dag";
     }
     render();
     $("voet").innerHTML=`Bijgewerkt ${new Date(d.gemaakt*1000).toLocaleString("nl-NL",{timeZone:"Europe/Amsterdam",dateStyle:"long",timeStyle:"short"})}. Programmagegevens: Ziggo GO. Versie ${VERSIE}.`+(d.tmdb?' Film- en seriegegevens: <a href="https://www.themoviedb.org">TMDB</a>; streamingaanbod: <a href="https://www.justwatch.com/nl">JustWatch</a>. Deze gids gebruikt de TMDB API maar is niet door TMDB goedgekeurd of gecertificeerd.':"");

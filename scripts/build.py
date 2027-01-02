@@ -148,6 +148,26 @@ def markeer_herhalingen(events, jaar_nu):
         if is_wedstrijd and not hoogtepunten:
             wedstrijden.add(sub)
 
+    # afleveringen van vóór deze week: als Ziggo bij een serie de nieuwe afleveringen als
+    # première markeert, is elke andere (niet-live) uitzending van die serie een herhaling
+    met_premiere = {e["t"].lower() for e in events if e.get("prem") and not e.get("live") and "2FEP" in e["id"]}
+    for ev in events:
+        if (not ev.get("live") and not ev.get("prem") and "2FEP" in ev["id"]
+                and ev["t"].lower() in met_premiere):
+            ev["herh"] = True
+
+
+def markeer_favoriete_herhalingen(events):
+    """Bij favorieten tellen alleen nieuwe afleveringen en live-uitzendingen.
+
+    Geldt op zenders die premières markeren; op andere zenders is er geen signaal.
+    """
+    zenders_met_premiere = {e["z"] for e in events if e.get("prem")}
+    for ev in events:
+        if (any(m.startswith("favoriet") for m in ev.get("match", []))
+                and not ev.get("live") and not ev.get("prem") and ev["z"] in zenders_met_premiere):
+            ev["herh"] = True
+
 
 def markeer_profiel(events, profiel):
     fav = [f.lower() for f in profiel.get("favorieten", []) if f.strip()]
@@ -163,7 +183,7 @@ def markeer_profiel(events, profiel):
         genres = [g.lower() for g in ev.get("g", [])]
         m = [f"favoriet: {f}" for f in fav if f in titel] + [f"trefwoord: {t}" for t in tref if t in tekst]
         kop = f"{titel} {ev.get('sub', '').lower()}"
-        if (not any("talkshow" in x for x in genres) and " - " in kop  # alleen wedstrijden en samenvattingen
+        if (not any("talkshow" in x for x in genres) and " - " in ev.get("sub", "")  # alleen wedstrijden (Team - Team)
                 and not any(w in kop for w in ("vrouwen", "women", "beschouwing"))):
             m += [f"club: {c}" for c in clubs if c in kop]
             if ev.get("live"):  # competities van je clubs: alleen live wedstrijden
@@ -311,6 +331,7 @@ def main():
     events = [e for e in events if e["dag"] in dagen]
     markeer_herhalingen(events, nu.year)
     markeer_profiel(events, profiel)
+    markeer_favoriete_herhalingen(events)
     markeer_lijkt_op(events)
 
     if os.environ.get("TMDB_API_KEY"):
@@ -319,7 +340,9 @@ def main():
         print("TMDB_API_KEY ontbreekt: geen posters, cijfers en streaming-koppeling")
 
     top = {}
-    if os.environ.get("ANTHROPIC_API_KEY"):
+    if not profiel.get("ai_tips", True):
+        print("AI-tips staan uit in het profiel")
+    elif os.environ.get("ANTHROPIC_API_KEY"):
         try:
             top = ai_selectie(events, zenders, profiel, dagen[:AI_DAGEN])
             print(f"AI-selectie: {sum(len(v) for v in top.values())} keuzes")
